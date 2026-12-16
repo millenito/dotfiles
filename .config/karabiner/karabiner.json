@@ -163,6 +163,87 @@
                         ]
                     },
                     {
+                        "description": "ProtoArc EM03: middle tap \u2192 middle click, hold + move pointer \u2192 scroll",
+                        "manipulators": [
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "vendor_id": 14,
+                                                "product_id": 13330
+                                            }
+                                        ]
+                                    }
+                                ],
+                                "from": {
+                                    "pointing_button": "button3",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "protoarc_b3_held",
+                                            "value": 1
+                                        }
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "protoarc_b3_held",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "to_if_alone": [
+                                    {
+                                        "pointing_button": "button3"
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 250
+                                }
+                            },
+                            {
+                                "type": "mouse_motion_to_scroll",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "vendor_id": 14,
+                                                "product_id": 13330
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "protoarc_b3_held",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "options": {
+                                    "momentum_scroll_enabled": true,
+                                    "speed_multiplier": 2.5
+                                }
+                            }
+                        ]
+                    },
+                    {
                         "description": "ProtoArc EM03: button 5 \u2192 desktop left",
                         "manipulators": [
                             {
