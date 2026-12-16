@@ -85,6 +85,28 @@ Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.
 
 Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, both Shifts → Caps Lock.
 
+### 🪟 Raycast window management
+
+`✦` = Hyper (hold Space).
+
+| Hotkey | Action |
+|--------|--------|
+| `✦ H` / `✦ L` | Left half / Right half |
+| `✦ K` | Almost maximize |
+| `✦ J` | Reasonable size |
+| `✦ C` | Center |
+| `✦ F` | Toggle fullscreen |
+| `✦ M` / `⇧ ✦ M` | Minimize / Maximize |
+| `✦ =` / `✦ -` | Make larger / smaller |
+| `✦ U` / `✦ P` | Move left / right |
+| `✦ O` / `✦ I` | Move top / bottom |
+| `✦ ⟲` | Restore |
+| `⇧ ✦ H` / `⇧ ✦ L` | Move to previous / next Space |
+| `⇧ ✦ J` / `⇧ ✦ K` | Move to previous / next display |
+| `⇧ ⌘ W` | Switch windows |
+
+`H` `J` `K` `L` handle sizing; `U` `I` `O` `P` (the row above) move the window; adding `⇧` sends it to another Space or display.
+
 ### 🖱️ ProtoArc EM03 mouse
 
 | Input | Action |
