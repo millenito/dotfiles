@@ -1,73 +1,60 @@
 {
-  "$schema" : "https:\/\/schema.linearmouse.app\/0.13.0",
-  "schemes" : [
+  "$schema": "https://schema.linearmouse.app/0.13.0",
+  "schemes": [
     {
-      "if" : {
-        "device" : {
-          "category" : "mouse"
+      "if": {
+        "device": {
+          "category": "mouse"
         }
       },
-      "pointer" : {
-        "focusFollowsMouse" : true
+      "pointer": {
+        "focusFollowsMouse": true
       }
     },
     {
-      "if" : {
-        "device" : {
-          "category" : "mouse",
-          "productID" : "0x3412",
-          "productName" : "ProtoArc EM03 NL",
-          "vendorID" : "0xe"
+      "if": {
+        "device": {
+          "category": "mouse",
+          "productID": "0x3412",
+          "productName": "ProtoArc EM03 NL",
+          "vendorID": "0xe"
         }
       },
-      "pointer" : {
-        "focusFollowsMouse" : true
+      "pointer": {
+        "focusFollowsMouse": true
       }
     },
     {
-      "if" : {
-        "device" : {
-          "category" : "mouse",
-          "productID" : "0x27da",
-          "productName" : "Karabiner DriverKit VirtualHIDPointing 1.8.0",
-          "serialNumber" : "pqrs.org:Karabiner-DriverKit-VirtualHIDPointing",
-          "vendorID" : "0x16c0"
+      "if": {
+        "device": {
+          "category": "mouse",
+          "productID": "0x27da",
+          "productName": "Karabiner DriverKit VirtualHIDPointing 1.8.0",
+          "serialNumber": "pqrs.org:Karabiner-DriverKit-VirtualHIDPointing",
+          "vendorID": "0x16c0"
         }
       },
-      "pointer" : {
-        "acceleration" : 0.9473,
-        "disableAcceleration" : true,
-        "focusFollowsMouse" : true,
-        "speed" : "unset"
+      "pointer": {
+        "acceleration": 0.9573,
+        "disableAcceleration": true,
+        "focusFollowsMouse": true,
+        "speed": "unset"
       },
-      "scrolling" : {
-        "acceleration" : {
-          "vertical" : 1.22
-        },
-        "distance" : {
-          "vertical" : "auto"
-        },
-        "reverse" : {
-          "vertical" : true
-        },
-        "smoothed" : {
-          "vertical" : {
-            "enabled" : false
-          }
-        },
-        "speed" : {
-          "vertical" : 3.27
+      "scrolling": {
+        "reverse": {
+          "vertical": true,
+          "horizontal": true
         }
       }
     },
     {
-      "if" : {
-        "device" : {
-          "category" : "trackpad"
+      "if": {
+        "device": {
+          "category": "trackpad"
         }
       },
-      "pointer" : {
-        "focusFollowsMouse" : true
+      "pointer": {
+        "focusFollowsMouse": true
       }
     }
   ]
