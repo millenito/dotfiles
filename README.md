@@ -21,7 +21,7 @@
 | **OS** | ~~Ubuntu~~ → ~~Arch~~ → ~~Manjaro~~ | **macOS** |
 | **Window manager** | ~~i3wm~~ → ~~bspwm~~ → ~~yabai~~ | **macOS default** + Raycast window management |
 | **Launcher** | ~~rofi~~ | **Raycast** |
-| **Shell** | | **zsh** |
+| **Shell** | — | **zsh** |
 | **Terminal** | ~~URxvt~~ → [~~st~~](https://github.com/millenito/st) → ~~iTerm2~~ | **Ghostty** |
 | **Multiplexer** | ~~tmux~~ | **herdr** |
 | **Editor** | ~~vim~~ → ~~VS Code~~ → ~~IntelliJ~~ | **Zed**, **Neovim** |
