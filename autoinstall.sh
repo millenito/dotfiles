@@ -207,6 +207,22 @@ if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
     ln -sfv $(pwd)/.tmux.conf ~
 fi
 
+#### Zed (Editor) #######################################################################
+if [[ $DISTRO = 'macos' && ! -d /Applications/Zed.app ]]; then
+    read -p $'\e[1;93mInstall Zed? (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        installpkg2 zed || exit 1
+    fi
+fi
+read -p $'\e[1;93mCopy Zed configs? (Y/N)\e[0m: ' confirm
+if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+    mkdir -p ~/.config/zed ~/"${BACKUP}"/.config/zed
+    for f in settings.json keymap.json; do
+        [[ -f ~/.config/zed/$f && ! -L ~/.config/zed/$f ]] && mv ~/.config/zed/$f ~/"${BACKUP}"/.config/zed/
+        ln -sfv $(pwd)/.config/zed/$f ~/.config/zed/
+    done
+fi
+
 #### Ranger (File Manager) ##############################################################
 if [[ ! $(command -v ranger 2>&1) ]]; then
     read -p $'\e[1;93mInstall Ranger? (Y/N)\e[0m: ' confirm
