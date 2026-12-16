@@ -401,5 +401,16 @@ if [[ $DISTRO = 'macos' ]]; then
     done
 fi
 
+#### iTerm2 (load prefs from dotfiles folder) ###########################################
+if [[ $DISTRO = 'macos' ]]; then
+    read -p $'\e[1;93mLoad iTerm2 settings from dotfiles? (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        defaults write com.googlecode.iterm2 PrefsCustomFolder -string "$(pwd)/.config/iterm2"
+        defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
+        defaults write com.googlecode.iterm2 NoSyncNeverRemindPrefsChangesLostForFile -bool true
+        defaults write com.googlecode.iterm2 NoSyncNeverRemindPrefsChangesLostForFile_selection -int 0
+    fi
+fi
+
 echo -e "\e[1;93mPreviously existing config files are moved to $BACKUP"
 echo -e "\e[1;93mAll Done! please reboot your computer or restart Xorg"
