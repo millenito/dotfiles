@@ -1,0 +1,136 @@
+// Zed keymap
+//
+// For information on binding keys, see the Zed
+// documentation: https://zed.dev/docs/key-bindings
+//
+// To see the default key bindings run `zed: open default keymap`
+// from the command palette.
+//
+[
+  {
+    // global mappings
+    "context": "Workspace",
+    "bindings": {
+      "shift shift": "file_finder::Toggle", // Jetbrains omni search style
+      "ctrl-h": "workspace::ActivatePaneLeft",
+      "ctrl-l": "workspace::ActivatePaneRight",
+      "ctrl-k": "workspace::ActivatePaneUp",
+      "ctrl-j": "workspace::ActivatePaneDown",
+      "ctrl-/": "pane::DeploySearch",
+    },
+  },
+  {
+    "context": "vim_mode == normal",
+    "bindings": {
+      "space e": "workspace::ToggleLeftDock",
+      "shift-space": "tab_switcher::ToggleAll",
+      "space shift-e": "project_panel::ToggleFocus", // toggle file explorer
+      "space b": "outline_panel::ToggleFocus", // focus symbols explorer
+      "space g": "git_panel::ToggleFocus", // focus git
+      "space a": "workspace::ToggleRightDock", // toggle AI agent
+      "space shift-a": "agent::ToggleFocus", // focus AI agent
+      "space t": "workspace::ToggleBottomDock", // toggle terminal
+      "space shift-t": "terminal_panel::ToggleFocus", // focus terminal
+      // Ctrl-HJKL move between split
+      "ctrl-h": "workspace::ActivatePaneLeft",
+      "ctrl-l": "workspace::ActivatePaneRight",
+      "ctrl-k": "workspace::ActivatePaneUp",
+      "ctrl-j": "workspace::ActivatePaneDown",
+      "[ h": "editor::GoToPreviousHunk",
+      "] h": "editor::GoToHunk",
+      "space h u": "git::Restore",
+      "space h p": "editor::ToggleSelectedDiffHunks",
+      "[ e": "editor::GoToPreviousDiagnostic",
+      "] e": "editor::GoToDiagnostic",
+      "space c d": "editor::GoToDefinition",
+      "space c i": "editor::GoToImplementation",
+      "space c r": "editor::FindAllReferences",
+      "space c a": "editor::ToggleCodeActions",
+      "space j": "multi_workspace::ToggleWorkspaceSidebar", // agents multi workspace sidebar
+      "space shift-j;": "multi_workspace::FocusWorkspaceSidebar",
+      "ctrl-p": "file_finder::Toggle",
+    },
+  },
+  {
+    "context": "VimControl && !menu",
+    "bindings": {
+      "space s": "outline::Toggle", // Search symbol in file
+      "g i": "editor::ToggleCodeActions",
+      "g d": "editor::GoToDefinition",
+      "g b": "pane::GoToOlderTag",
+      "g c": ["editor::ToggleComments", { "advance_downwards": false }],
+    },
+  },
+  {
+    "context": "Editor && VimControl && !VimWaiting && !menu",
+    "bindings": {
+      "g l": "vim::SelectNext",
+      "g L": "vim::SelectPrevious",
+      "g a": "editor::SelectAllMatches",
+      "space c s": "project_symbols::Toggle", // search project symbol
+      "space p e": "diagnostics::Deploy", // Zed specific
+    },
+  },
+  {
+     "context": "Editor && vim_mode == visual && !VimWaiting && !menu",
+     "bindings": {
+       // visual, visual line & visual block modes
+       "g c": "editor::ToggleComments",
+     },
+   },
+   {
+      "context": "EmptyPane || SharedScreen",
+      "bindings": {
+        // Key-bindings for empty pane
+        "space e": "workspace::ToggleLeftDock",
+        "space shift-e": "project_panel::ToggleFocus", // toggle file explorer
+        "shift-space": "tab_switcher::ToggleAll",
+        "space b": "outline_panel::ToggleFocus", // focus symbols explorer
+        "space g": "git_panel::ToggleFocus", // focus git
+        "space f p": "projects::OpenRecent",
+        "ctrl-w l": "workspace::ToggleRightDock",
+        "space t": "workspace::ToggleBottomDock", // toggle terminal
+        "space shift-t": "terminal_panel::ToggleFocus", // focus terminal
+      },
+    },
+  // File finder splits
+  {
+    "context": "FileFinder || (FileFinder > Picker > Editor) || (FileFinder > Picker > menu)",
+    "bindings": {
+      "cmd-shift-p": "file_finder::SelectPrevious",
+      "ctrl-s": "pane::SplitDown",
+      "ctrl-v": "pane::SplitRight",
+    },
+  },
+  {
+    "context": "ProjectPanel && not_editing",
+    "bindings": {
+      "space e": "workspace::ToggleLeftDock",
+      "space g": "git_panel::ToggleFocus", // focus git
+      "escape escape": "editor::ToggleFocus",
+    },
+  },
+  {
+    "context": "GitPanel",
+    "bindings": {
+      "escape escape": "editor::ToggleFocus",
+    },
+  },
+  {
+    "context": "AgentPanel",
+    "bindings": {
+      // "escape escape": "editor::ToggleFocus",
+    },
+  },
+  {
+    "context": "Editor && vim_mode == insert",
+    "bindings": {
+      // "j k": "vim::NormalBefore"
+    },
+  },
+  {
+    "bindings": {
+      "cmd-g": "git_graph::Open"
+    }
+  }
+]
