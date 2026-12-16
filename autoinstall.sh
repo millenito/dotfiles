@@ -380,12 +380,25 @@ if [[ ! $(command -v flameshot 2>&1) ]]; then
     fi
 fi
 
-#### karabiner #########################################################################
-if [[ -d ~/.config/karabiner/ ]]; then
-    read -p $'\e[1;93mCopy karabiner configs? (Y/N)\e[0m: ' confirm
-    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
-        ln -sfv $(pwd)/.config/karabiner/ ~/.config/
-    fi
+#### Karabiner-Elements & LinearMouse (macOS keyboard/mouse remapping) ################
+if [[ $DISTRO = 'macos' ]]; then
+    for app in karabiner linearmouse; do
+        case $app in
+            karabiner)   bundle="Karabiner-Elements"; cask="karabiner-elements" ;;
+            linearmouse) bundle="LinearMouse";        cask="linearmouse" ;;
+        esac
+        if [[ ! -d /Applications/$bundle.app ]]; then
+            read -p $'\e[1;93mInstall '"$bundle"$'? (Y/N)\e[0m: ' confirm
+            if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+                installpkg2 $cask || exit 1
+            fi
+        fi
+        read -p $'\e[1;93mCopy '"$bundle"$' configs? (Y/N)\e[0m: ' confirm
+        if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+            [[ -d ~/.config/$app && ! -L ~/.config/$app ]] && cp -R ~/.config/$app ~/"${BACKUP}"/.config && rm -rf ~/.config/$app
+            ln -sfnv $(pwd)/.config/$app ~/.config/
+        fi
+    done
 fi
 
 echo -e "\e[1;93mPreviously existing config files are moved to $BACKUP"
