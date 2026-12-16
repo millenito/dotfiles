@@ -1,5 +1,3 @@
-<div align="center">
-
 ```text
            _ _ _            _ _        _           _       _    __ _ _
  _ __ ___ (_) | | ___ _ __ (_) |_ ___ ( )___    __| | ___ | |_ / _(_) | ___  ___
@@ -7,6 +5,8 @@
 | | | | | | | | |  __/ | | | | || (_) | \__ \ | (_| | (_) | |_|  _| | |  __/\__ \
 |_| |_| |_|_|_|_|\___|_| |_|_|\__\___/  |___/  \__,_|\___/ \__|_| |_|_|\___||___/
 ```
+
+<div align="center">
 
 *Nito's personal configs and device settings, built around vim keybindings everywhere.*
 
