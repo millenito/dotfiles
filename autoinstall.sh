@@ -412,5 +412,20 @@ if [[ $DISTRO = 'macos' ]]; then
     fi
 fi
 
+#### Raycast (launcher) #################################################################
+if [[ $DISTRO = 'macos' ]]; then
+    if [[ ! -d /Applications/Raycast.app ]]; then
+        read -p $'\e[1;93mInstall Raycast? (Y/N)\e[0m: ' confirm
+        if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+            installpkg2 raycast || exit 1
+        fi
+    fi
+    read -p $'\e[1;93mImport Raycast settings from dotfiles? (needs export passphrase) (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        # opening a .rayconfig hands it to Raycast's "Import Settings & Data"
+        open "$(pwd)/raycast/raycast.rayconfig"
+    fi
+fi
+
 echo -e "\e[1;93mPreviously existing config files are moved to $BACKUP"
 echo -e "\e[1;93mAll Done! please reboot your computer or restart Xorg"
