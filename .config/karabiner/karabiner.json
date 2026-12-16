@@ -7,7 +7,7 @@
                 },
                 "rules": [
                     {
-                        "description": "ProtoArc EM03: hold right click + scroll \u2192 horizontal scroll, + move up \u2192 Mission Control, + move down \u2192 App Expos\u00e9",
+                        "description": "ProtoArc EM03: hold right click + scroll \u2192 horizontal scroll, + move up/down \u2192 Mission Control/App Expos\u00e9, + move left/right \u2192 back/forward",
                         "manipulators": [
                             {
                                 "type": "basic",
@@ -99,6 +99,16 @@
                                             "modifiers": [
                                                 "left_control"
                                             ]
+                                        }
+                                    ],
+                                    "left": [
+                                        {
+                                            "pointing_button": "button4"
+                                        }
+                                    ],
+                                    "right": [
+                                        {
+                                            "pointing_button": "button5"
                                         }
                                     ]
                                 }
