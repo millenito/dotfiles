@@ -100,7 +100,7 @@ Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, bo
 | `✦ =` / `✦ -` | Make larger / smaller |
 | `✦ U` / `✦ P` | Move left / right |
 | `✦ O` / `✦ I` | Move top / bottom |
-| `✦ ⟲` | Restore |
+| `✦ ⌫` | Restore |
 | `⇧ ✦ H` / `⇧ ✦ L` | Move to previous / next Space |
 | `⇧ ✦ J` / `⇧ ✦ K` | Move to previous / next display |
 | `⇧ ⌘ W` | Switch windows |
