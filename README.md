@@ -19,7 +19,8 @@
 | | Journey | Now |
 |---|---------|-----|
 | **OS** | ~~Ubuntu~~ → ~~Arch~~ → ~~Manjaro~~ | **macOS** |
-| **Window manager** | ~~i3wm~~ → ~~bspwm~~ → ~~yabai~~ | **macOS default** |
+| **Window manager** | ~~i3wm~~ → ~~bspwm~~ → ~~yabai~~ | **macOS default** + Raycast window management |
+| **Launcher** | ~~rofi~~ | **Raycast** |
 | **Shell** | | **zsh** |
 | **Terminal** | ~~iTerm2~~ | **Ghostty** |
 | **Multiplexer** | ~~tmux~~ | **herdr** |
@@ -67,14 +68,14 @@ done
 
 ## ⌨️ Keyboard & mouse mappings (macOS) — current
 
-Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.json`). Hyper = `⌃⌥⌘`.
+Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.json`). Hyper = `⌃⌥⌘`: holding Space gives Hyper, and Raycast window-management hotkeys are bound to Hyper + key (settings in `raycast/raycast.rayconfig`).
 
 ### MacBook built-in keyboard
 
 | Key | Tap | Hold / combo |
 |-----|-----|--------------|
 | `Caps Lock` | `Esc` | `Ctrl` |
-| `Space` | space | Hyper (held ≥150 ms) |
+| `Space` | space | Hyper (held ≥150 ms) → Raycast window management |
 | `Right Shift` | `Right Shift` | Hyper |
 | `Right ⌘` + `H` `J` `K` `L` | | ← ↓ ↑ → |
 | `Right ⌘` + `W` / `B` | | word forward / back (`⌥→` / `⌥←`) |
