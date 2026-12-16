@@ -207,6 +207,32 @@ if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
     ln -sfv $(pwd)/.tmux.conf ~
 fi
 
+#### Herdr (Agent Terminal Workspace) ###################################################
+if [[ ! $(command -v herdr 2>&1) ]]; then
+    read -p $'\e[1;93mInstall Herdr? (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        curl -fsSL https://herdr.dev/install.sh | sh || exit 1
+    fi
+fi
+read -p $'\e[1;93mCopy Herdr configs? (Y/N)\e[0m: ' confirm
+if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+    [[ -d ~/.config/herdr && ! -L ~/.config/herdr ]] && cp -R ~/.config/herdr ~/"${BACKUP}"/.config && rm -rf ~/.config/herdr
+    ln -sfnv $(pwd)/.config/herdr ~/.config/
+fi
+
+#### Ghostty (Terminal) #################################################################
+if [[ $DISTRO = 'macos' && ! -d /Applications/Ghostty.app ]]; then
+    read -p $'\e[1;93mInstall Ghostty? (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        installpkg2 ghostty || exit 1
+    fi
+fi
+read -p $'\e[1;93mCopy Ghostty configs? (Y/N)\e[0m: ' confirm
+if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+    [[ -d ~/.config/ghostty && ! -L ~/.config/ghostty ]] && cp -R ~/.config/ghostty ~/"${BACKUP}"/.config && rm -rf ~/.config/ghostty
+    ln -sfnv $(pwd)/.config/ghostty ~/.config/
+fi
+
 #### Zed (Editor) #######################################################################
 if [[ $DISTRO = 'macos' && ! -d /Applications/Zed.app ]]; then
     read -p $'\e[1;93mInstall Zed? (Y/N)\e[0m: ' confirm
