@@ -1,0 +1,57 @@
+font-family = Iosevka Nerd Font
+font-size = 14
+font-thicken = true
+alpha-blending = linear-corrected
+# alpha-blending = linear
+
+# iTerm2 dark-mode palette (not real Dracula)
+background = #15191f
+foreground = #dcdcdc
+palette = 0=#14191e
+palette = 1=#b43c2a
+palette = 2=#00c200
+palette = 3=#c7c400
+palette = 4=#2744c7
+palette = 5=#c040be
+palette = 6=#00c5c7
+palette = 7=#c7c7c7
+palette = 8=#686868
+palette = 9=#dd7975
+palette = 10=#58e790
+palette = 11=#ece100
+palette = 12=#a7abf2
+palette = 13=#e17ee1
+palette = 14=#60fdff
+palette = 15=#ffffff
+# bold-is-bright = true
+
+macos-option-as-alt = true
+
+# migrated from iTerm2 profile
+cursor-style-blink = true
+cursor-color = #ffffff
+cursor-text = #000000
+selection-background = #b3d7ff
+selection-foreground = #000000
+confirm-close-surface = false
+clipboard-read = allow
+clipboard-write = allow
+copy-on-select = clipboard
+
+# font: no ligatures (matches iTerm2)
+font-feature = -calt
+font-feature = -liga
+font-feature = -dlig
+
+# window
+macos-titlebar-style = transparent
+window-padding-x = 4
+window-padding-y = 2
+window-padding-balance = true
+window-save-state = always
+
+# first window opens straight into herdr
+initial-command = /opt/homebrew/bin/herdr
+
+# drop-down terminal from anywhere (needs Accessibility permission)
+keybind = global:cmd+grave_accent=toggle_quick_terminal
