@@ -133,6 +133,10 @@
                                         "name": "protoarc_rclick_held",
                                         "value": 1
                                     }
+                                ],
+                                "flip": [
+                                    "vertical_wheel",
+                                    "horizontal_wheel"
                                 ]
                             }
                         ]
