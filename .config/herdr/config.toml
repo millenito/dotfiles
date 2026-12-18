@@ -2,10 +2,10 @@ onboarding = false
 
 [ui]
 agent_panel_scope = "current"
-mouse_scroll_lines = 8
+mouse_scroll_lines = 4
 
 show_agent_labels_on_pane_borders = true
-agent_panel_sort = "spaces"
+agent_panel_sort = "priority"
 [theme]
 name = "dracula"
 
