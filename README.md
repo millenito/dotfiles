@@ -118,8 +118,11 @@ Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, bo
 | Right hold + move up / down | Mission Control / App Exposé (`⌃↑` / `⌃↓`) |
 | Right hold + move left / right | back / forward |
 | Button 4 / Button 5 | desktop right / left (`⌃→` / `⌃←`) |
+| `⌘` + scroll | pinch zoom (LinearMouse) |
 
-Right/middle click only fire on taps under 250 ms. LinearMouse (`.config/linearmouse`) adds focus-follows-mouse.
+Right/middle click only fire on taps under 250 ms.
+
+LinearMouse (`.config/linearmouse`) tunes the Karabiner virtual pointing device, where the ProtoArc's input arrives once Karabiner grabs it: pointer speed/acceleration, reversed scrolling, `⌘` + scroll → pinch zoom, and universal back/forward so the right-hold left/right gesture works in Safari. Focus-follows-mouse is on for every device (hold `⌃` to pause).
 
 ## 🗄️ Anne Pro 2 mappings (QMK) — legacy, unused
 
