@@ -220,6 +220,50 @@ if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
     ln -sfnv $(pwd)/.config/herdr ~/.config/
 fi
 
+#### Claude Code (AI Agent) #############################################################
+if [[ ! $(command -v claude 2>&1) ]]; then
+    read -p $'\e[1;93mInstall Claude Code? (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        if [[ $DISTRO = 'macos' ]]; then
+            installpkg2 claude-code@latest || exit 1
+        else
+            curl -fsSL https://claude.ai/install.sh | bash || exit 1
+            export PATH="$HOME/.local/bin:$PATH"
+        fi
+    fi
+fi
+read -p $'\e[1;93mCopy Claude Code configs? (Y/N)\e[0m: ' confirm
+if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+    mkdir -p ~/.claude ~/"${BACKUP}"/.claude
+    for f in CLAUDE.md statusline.js local-marketplace; do
+        [[ -e ~/.claude/$f && ! -L ~/.claude/$f ]] && mv ~/.claude/$f ~/"${BACKUP}"/.claude/
+        ln -sfnv $(pwd)/.claude/$f ~/.claude/$f
+    done
+    # Copied, not linked: Claude Code writes to it, and the live file can hold credentials (this repo is public)
+    [ ! -f ~/.claude/settings.json ] && cp -v .claude/settings.json ~/.claude/
+    if [[ $(command -v claude 2>&1) ]]; then
+        claude plugin marketplace add ~/.claude/local-marketplace # custom local plugins and statusline
+        claude plugin marketplace add anthropics/claude-plugins-official
+        claude plugin marketplace add nicobailon/visual-explainer
+        claude plugin marketplace add https://github.com/wakatime/claude-code-wakatime.git
+        claude plugin marketplace add DietrichGebert/ponytail
+        for p in dino@local skill-creator@claude-plugins-official visual-explainer@visual-explainer-marketplace claude-code-wakatime@wakatime ponytail@ponytail; do
+            claude plugin install $p
+        done
+    fi
+fi
+
+#### Herdr agent integrations ###########################################################
+if [[ $(command -v herdr 2>&1) ]]; then
+    for agent in claude codex; do
+        [[ ! $(command -v $agent 2>&1) ]] && continue
+        read -p $'\e[1;93mInstall Herdr integration for '"$agent"$'? (Y/N)\e[0m: ' confirm
+        if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+            herdr integration install $agent
+        fi
+    done
+fi
+
 #### Ghostty (Terminal) #################################################################
 if [[ $DISTRO = 'macos' && ! -d /Applications/Ghostty.app ]]; then
     read -p $'\e[1;93mInstall Ghostty? (Y/N)\e[0m: ' confirm

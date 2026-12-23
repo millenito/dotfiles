@@ -1,0 +1,1 @@
+{ "name": "dino", "version": "0.1.0", "description": "Chrome-style dino game above the prompt while Claude works", "types": "./types/index.d.ts" }

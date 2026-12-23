@@ -40,7 +40,7 @@ cd ~/dotfiles
 
 > Run it from the repo root — it links using `$(pwd)`.
 
-**Installed by the script:** zsh, herdr, Ghostty (macOS install; config linked everywhere), vim/nvim, tmux, bspwm/sxhkd, st, rofi, compton, polybar, mpv, ranger, zathura, sxiv, transmission, plus CLI tools (ripgrep, fd, bat, fzf, lsd, tldr, translate-shell, …).
+**Installed by the script:** zsh, herdr (plus its Claude Code / Codex integrations), Claude Code, Ghostty (macOS install; config linked everywhere), vim/nvim, tmux, bspwm/sxhkd, st, rofi, compton, polybar, mpv, ranger, zathura, sxiv, transmission, plus CLI tools (ripgrep, fd, bat, fzf, lsd, tldr, translate-shell, …).
 
 **macOS only:** Karabiner-Elements, LinearMouse, iTerm2 prefs (loaded from `.config/iterm2`), Raycast (imports `raycast/raycast.rayconfig`; needs the export passphrase).
 
@@ -59,6 +59,7 @@ done
 | Shell | `.zshrc`, `.zshenv`, `.profile` (zsh + zgen, vi mode) | `.bashrc` |
 | Terminal / multiplexer | `.config/ghostty`, `.config/herdr` | `.config/iterm2`, `.config/alacritty`, `.config/termite`, `.tmux.conf` |
 | Editors | `.config/zed`, `.config/nvim`, `.ideavimrc` (JetBrains) | `.vimrc`, `.config/lvim`, `.config/oni` |
+| AI agents | `.claude/` — `CLAUDE.md`, status line, `/dino` mod, starter `settings.json` | |
 | macOS input / launcher | `.config/karabiner`, `.config/linearmouse`, `raycast/` | `.config/yabai`, `.config/skhd` |
 | Linux desktop | | `.i3`, `.config/bspwm`, `.config/sxhkd`, `.config/polybar`, `.config/rofi`, `.config/dunst`, `.Xresources`, `.xinitrc` |
 | Apps | | `mpv`, `ranger`, `zathura`, `sxiv`, `qutebrowser`, `transmission-daemon`, … under `.config/` |
@@ -198,5 +199,13 @@ Caps Lock on → 🔴 red.
 
 ## 📝 Notes
 
+- `.claude/settings.json` is a starter copy: the script copies it only if `~/.claude/settings.json` is missing. The live file isn't linked, because it can hold credentials and work details. Never commit it here.
+- Claude Code skills aren't in this repo. Reinstall them with:
+  ```sh
+  npx skills add github/awesome-copilot --skill git-commit -g
+  npx skills add google-gemini/gemini-cli --skill code-reviewer -g
+  npx skills add pbakaus/impeccable --skill impeccable -g
+  npx skills add vercel-labs/skills --skill find-skills -g
+  ```
 - Option key: herdr `alt+…` bindings need the terminal to send Option as Alt (Ghostty `macos-option-as-alt`, iTerm2 "Left Option = Esc+").
 - After install on Linux, reboot or restart Xorg.

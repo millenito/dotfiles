@@ -1,0 +1,1 @@
+{ "name": "local", "owner": { "name": "local" }, "plugins": [{ "name": "dino", "source": "./dino", "description": "Dino game above the prompt while Claude works" }] }
