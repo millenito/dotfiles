@@ -513,5 +513,22 @@ if [[ $DISTRO = 'macos' ]]; then
     fi
 fi
 
+#### Search (Browser) ###################################################################
+if [[ $DISTRO = 'macos' ]]; then
+    if [[ ! -d /Applications/Search.app ]]; then
+        read -p $'\e[1;93mInstall Search browser? (Y/N)\e[0m: ' confirm
+        if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+            installpkg2 search-browser || exit 1
+        fi
+    fi
+    mkdir -p ~/.local/bin
+    ln -sfv $(pwd)/search/search-settings ~/.local/bin/
+    read -p $'\e[1;93mRestore Search browser settings from dotfiles? (quit Search first) (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        # not a symlink: macOS rewrites the plist itself, so the settings are written with `defaults`
+        ./search/search-settings restore
+    fi
+fi
+
 echo -e "\e[1;93mPreviously existing config files are moved to $BACKUP"
 echo -e "\e[1;93mAll Done! please reboot your computer or restart Xorg"

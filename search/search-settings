@@ -1,0 +1,93 @@
+#!/usr/bin/python3
+"""Back up and restore the settings of the Search browser (searchbrowser.app).
+
+    ./search-settings backup     Search -> settings.json
+    ./search-settings restore    settings.json -> Search (quit Search first)
+
+Settings only. This repo is public, so site lists, device ids, window state
+and permissions are left out: see SKIP and PRIVATE.
+"""
+import json
+import os
+import plistlib
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+DOMAIN = os.environ.get("SEARCH_DOMAIN", "com.officecommun.search")
+HERE = os.path.dirname(os.path.realpath(__file__))
+FILE = os.environ.get("SEARCH_SETTINGS", os.path.join(HERE, "settings.json"))
+
+# Not settings: macOS's own keys, site lists, permissions, state, ids.
+SKIP = re.compile(
+    r"^(NS|com\.apple\.|__Web|capture\.|space\.current|sync\.|import\.|update\.|whatsnew\.|optin\.|extensions\."
+    r"|(agents|carried|welcomed|settings\.page|panel\.site|dusk\.sites|extensionPopupSizes|icloud\.default"
+    r"|history\.spacesSeeded|spaces\.(erasing|orderKept|links\.other|links\.rules)|passkeys\.(entitled|for)"
+    r"|passwords\.(never|apple\.offered)|(float|little)\.frame)$)"
+)
+# Whatever its key, a value like this stays out: URL, email, UUID, home path.
+PRIVATE = re.compile(r"://|[\w.+-]+@[\w-]+\.\w|[0-9a-f]{8}-[0-9a-f]{4}-|/Users/", re.I)
+
+
+def read():
+    with tempfile.NamedTemporaryFile(suffix=".plist") as f:
+        subprocess.run(["defaults", "export", DOMAIN, f.name], check=True)
+        with open(f.name, "rb") as p:
+            return plistlib.load(p)
+
+
+def backup():
+    kept, held = {}, []
+    for key, value in read().items():
+        if SKIP.search(key):
+            continue
+        if key == "shortcuts" and isinstance(value, bytes):
+            value = json.loads(value)  # JSON inside data: readable in a diff
+        elif not isinstance(value, (bool, int, float, str)):
+            held.append(key)
+            continue
+        if PRIVATE.search(key + json.dumps(value)):
+            held.append(key)
+            continue
+        kept[key] = value
+    if not kept:
+        sys.exit(f"No settings found in {DOMAIN}; nothing written.")
+    with open(FILE, "w") as f:
+        json.dump(kept, f, indent=2, sort_keys=True, ensure_ascii=False)
+        f.write("\n")
+    print(f"{len(kept)} settings -> {FILE}")
+    if held:
+        print("Left out, check by hand:", ", ".join(sorted(held)))
+
+
+def argument(value):
+    if isinstance(value, dict):
+        return ["-data", json.dumps(value).encode().hex()]
+    if isinstance(value, bool):  # before int: a bool is an int
+        return ["-bool", "true" if value else "false"]
+    if isinstance(value, int):
+        return ["-int", str(value)]
+    if isinstance(value, float):
+        return ["-float", repr(value)]
+    return ["-string", value]
+
+
+def restore():
+    if DOMAIN == "com.officecommun.search" and subprocess.run(["pgrep", "-xq", "Search"]).returncode == 0:
+        sys.exit("Quit Search first: it can overwrite what is restored.")
+    with open(FILE) as f:
+        settings = json.load(f)
+    before = os.path.join(tempfile.gettempdir(), f"search-before-restore-{int(time.time())}.plist")
+    subprocess.run(["defaults", "export", DOMAIN, before], check=True)
+    for key, value in settings.items():
+        subprocess.run(["defaults", "write", DOMAIN, key, *argument(value)], check=True)
+    print(f"{len(settings)} settings restored. The ones before: {before}")
+
+
+if __name__ == "__main__":
+    command = {"backup": backup, "restore": restore}.get(sys.argv[1] if len(sys.argv) == 2 else "")
+    if not command:
+        sys.exit(__doc__)
+    command()
