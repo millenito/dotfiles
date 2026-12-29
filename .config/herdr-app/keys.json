@@ -74,7 +74,10 @@
     "alt-6": "agent.select:6",
     "alt-7": "agent.select:7",
     "alt-8": "agent.select:8",
-    "alt-9": "agent.select:9"
+    "alt-9": "agent.select:9",
+    "cmd-e": "mod.open:herdr-nvim",
+    "cmd-o": "herdr-nvim.pick",
+    "cmd-shift-e": "herdr-nvim.reveal"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -90,6 +93,13 @@
     "cmd-backspace": "send:\u0015"
   },
   "layout:main": {
+    "alt-space": "tui-keys.prefix",
+    "ctrl-h": "tui-keys.left",
+    "ctrl-j": "tui-keys.down",
+    "ctrl-k": "tui-keys.up",
+    "ctrl-l": "tui-keys.right"
+  },
+  "layout:main-copy": {
     "alt-space": "tui-keys.prefix",
     "ctrl-h": "tui-keys.left",
     "ctrl-j": "tui-keys.down",

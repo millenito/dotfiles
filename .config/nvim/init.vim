@@ -84,6 +84,7 @@ Plug 'andymass/vim-matchup'                                                     
 Plug 'Konfekt/FastFold'                                                                    " mempercepat vim dengan mengubah cara kerja fold
 Plug 'unblevable/quick-scope'                                                              " Highlight karakter unik pada baris untuk lebih mudah menentukan target untuk f F t T
 Plug 'wakatime/vim-wakatime'                                                               " Track coding time (https://wakatime.com/neovim)
+Plug 'ChmaraX/herdr-nvim', $HERDR_NVIM_HOST ==# 'app' ? { 'on': [] } : {}                  " Send code comments to AI agents (mappings: end of file). The Herdr app's herdr-nvim loads its own copy
 
 " Colors & Looks
 Plug 'itchyny/lightline.vim'                                                               " bar dibawah
@@ -859,7 +860,10 @@ function! Load_Dirvish_Netrw()
 endfunction
 
 "noremap <leader>t :NERDTreeToggle<CR>
-noremap <silent> <leader>e :call NerdTreeSync(":NERDTreeToggle")<cr>
+" In the Herdr app's herdr-nvim, <leader>e is left free: the mod maps it to its own tree
+if $HERDR_NVIM_HOST !=# 'app'
+    noremap <silent> <leader>e :call NerdTreeSync(":NERDTreeToggle")<cr>
+endif
 " silent! map <F2> :NERDTreeFind<CR>
 " noremap <silent> <leader>E :call NerdTreeSync(":NERDTreeTabsToggle")<cr>
 
@@ -1361,3 +1365,20 @@ augroup END
 " C-hjkl: pindah antar split vim, handoff ke pane herdr saat di ujung.
 " Aktif hanya di dalam pane herdr (guard $HERDR_PANE_ID di file-nya).
 execute 'source ' . expand('<sfile>:p:h') . '/herdr-navigation.vim'
+
+" ---- herdr-nvim: comments to the AI agent ----
+" https://github.com/ChmaraX/herdr-nvim#comments
+lua << EOF
+local ok, herdr = pcall(require, "herdr-nvim")
+if ok then
+  herdr.setup({ keymaps = false }) -- mapped here instead
+  local map = vim.keymap.set
+  map("n", "<leader>ac", "<cmd>Herdr comment<cr>", { desc = "Herdr: comment line" })
+  map("x", "<leader>ac", function() herdr.comment_selection() end, { desc = "Herdr: comment selection" })
+  map("n", "<leader>al", "<cmd>Herdr list<cr>", { desc = "Herdr: list comments" })
+  map("n", "<leader>as", "<cmd>Herdr send<cr>", { desc = "Herdr: paste comments into agent input" })
+  map("n", "<leader>aS", "<cmd>Herdr submit<cr>", { desc = "Herdr: send comments to agent" })
+  map("n", "<leader>ai", "<cmd>Herdr ref<cr>", { desc = "Herdr: path:line at agent cursor" })
+  map("x", "<leader>ai", function() herdr.ref_selection() end, { desc = "Herdr: selection reference at agent cursor" })
+end
+EOF

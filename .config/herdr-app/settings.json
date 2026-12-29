@@ -15,6 +15,10 @@
     "main": {
       "space_marks": "color",
       "helpers": "show"
+    },
+    "main-copy": {
+      "space_marks": "color",
+      "helpers": "show"
     }
   },
   "telemetry": false
