@@ -1,0 +1,992 @@
+a
+b
+raw
+diff --color -ruN a/gitview/chrome.js b/gitview/chrome.js
+--- a/gitview/chrome.js	2026-12-29 20:22:46
++++ b/gitview/chrome.js	2026-12-29 20:22:46
+@@ -127,10 +127,10 @@
+     .when(Boolean(h.onSend), (e) => e.child(iconButton(t, "gitview-send", "send", "Send to an agent (p)", h.onSend)));
+ }
+ 
+-// Diff | Preview, the shown one raised; `onPick(preview, cx)`; `compact`:
+-// icons (diff, eye) instead of the words.
+-function segmented(t, preview, onPick, compact) {
+-  const seg = (label, on, value) =>
++// A switch of a few choices, the shown one raised. `segs`: [{label, icon,
++// on, value}]; `onPick(value, cx)`; `compact`: icons instead of the words.
++function segmented(t, segs, tip, onPick, compact) {
++  const seg = ({ label, icon: name, on, value }) =>
+     div()
+       .id(`gitview-show-${label.toLowerCase()}`)
+       .px(compact ? 4 : 7)
+@@ -143,7 +143,8 @@
+       .when(on, (e) => e.bg(t.raised).text_color(t.foreground))
+       .when(!on, (e) => e.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
+       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+-      .on_click((_e, cx) => onPick(value, cx));
++      .on_click((_e, cx) => onPick(value, cx))
++      .child(compact ? icon(name, 13, on ? t.foreground : t.muted) : label);
+   return h_flex()
+     .flex_none()
+     .p(1)
+@@ -151,15 +152,15 @@
+     .rounded(6)
+     .border_1()
+     .border_color(t.border)
+-    .tooltip("Diff or Preview (m)")
+-    .child(seg("Diff", !preview, false).child(compact ? icon("diff", 13, !preview ? t.foreground : t.muted) : "Diff"))
+-    .child(seg("Preview", preview, true).child(compact ? icon("eye", 13, preview ? t.foreground : t.muted) : "Preview"));
++    .tooltip(tip)
++    .children(segs.map(seg));
+ }
+ 
+ // The diff pane's: the file, its change, the scope tag, Diff | Preview
+-// for a file that previews (`rich`: {preview, onPick, compact}), ×. `view` null:
++// for a file that previews (`rich`: {preview, onPick, compact}), Unified | Split
++// (`split`: {on, onPick, compact}), ×. `view` null:
+ // "Diff". `onClose` null hides ×.
+-export function diffHeader(t, view, { loading, onClose, rich }) {
++export function diffHeader(t, view, { loading, onClose, rich, split }) {
+   return bar(t)
+     .when(!view, (e) => e.child(div().flex_1().font_semibold().text_color(t.muted).child("Diff")))
+     .when(Boolean(view), (e) =>
+@@ -169,7 +170,14 @@
+         .children(lineCounts(t, view.add, view.del))
+         .child(pill(t, view.scope)),
+     )
+-    .when(Boolean(view && rich), (e) => e.child(segmented(t, rich.preview, rich.onPick, rich.compact)))
++    .when(Boolean(view && split), (e) => e.child(segmented(t, [
++      { label: "Unified", icon: "unified", on: !split.on, value: false },
++      { label: "Split", icon: "split", on: split.on, value: true },
++    ], "Unified or side by side (t)", split.onPick, split.compact)))
++    .when(Boolean(view && rich), (e) => e.child(segmented(t, [
++      { label: "Diff", icon: "diff", on: !rich.preview, value: false },
++      { label: "Preview", icon: "eye", on: rich.preview, value: true },
++    ], "Diff or Preview (m)", rich.onPick, rich.compact)))
+     .child(spinner(t, loading))
+     .when(Boolean(onClose), (e) => e.child(iconButton(t, "gitview-diff-close", "x", "Close the diff", onClose)));
+ }
+diff --color -ruN a/gitview/filelist.js b/gitview/filelist.js
+--- a/gitview/filelist.js	2026-12-29 20:22:46
++++ b/gitview/filelist.js	2026-12-29 20:22:46
+@@ -3,6 +3,7 @@
+ // on which machine, and for a commit which one: it was loaded with the
+ // status, so an op always goes to the repo the rows came from.
+ 
++import { matcher } from "./search.js";
+ import { entryOf, fileOrder, lineTotals, listRows, parentDirs, viewOf } from "./model.js";
+ 
+ // Where a row is, as the selection keeps it: {section, path} (a folder's
+@@ -20,13 +21,37 @@
+     this.selected = null; // {section, path}
+     this.collapsed = new Set();
+     this.rows = [];
++    this.query = ""; // the search (`/`): only files whose path has it are listed
++    this.typing = false; // the keys go to the query
+   }
+ 
++  // The status as listed: all of it, or the files the search finds (their
++  // sections and folders then stand for those only).
++  listed() {
++    if (!this.query.trim() || !this.status) return this.status;
++    const matches = matcher(this.query);
++    const sections = this.status.sections.map((s) => ({ ...s, files: s.files.filter((f) => matches(`${f.path}\n${f.orig ?? ""}`)) }));
++    return { ...this.status, sections: sections.filter((s) => s.files.length) };
++  }
++
++  // Folded folders open while it searches: a match inside shows.
+   rebuild(tree) {
+     this.tree = tree;
+-    this.rows = listRows(this.status, { tree, collapsed: this.collapsed });
++    this.rows = listRows(this.listed(), { tree, collapsed: this.query.trim() ? new Set() : this.collapsed });
+   }
+ 
++  // The selected row stays while it's found, else the first file found.
++  search(query) {
++    this.query = query;
++    this.rebuild(this.tree);
++    if (!this.row()) this.select(this.rows.find((r) => r.kind === "file") ?? null);
++  }
++
++  // A file the search leaves out, as a row (null: it has no changes).
++  hiddenFile(path, section) {
++    return listRows(this.status).find((r) => r.kind === "file" && r.file.path === path && r.section.id === section) ?? null;
++  }
++
+   // A new status for the same list: the same row, else the same file in its
+   // new section (just staged), else (it went) the file now where it was,
+   // else the last one.
+@@ -112,7 +137,7 @@
+     const match = (r) => r.kind === "file" && r.file.path === path && (!section || r.section.id === section);
+     let row = this.rows.find(match);
+     if (!row && this.tree) {
+-      const hidden = listRows(this.status, { tree: true }).find(match);
++      const hidden = listRows(this.listed(), { tree: true }).find(match);
+       if (!hidden) return null;
+       for (const d of parentDirs(hidden)) this.collapsed.delete(d);
+       this.rebuild(this.tree);
+@@ -156,7 +181,7 @@
+   // The file `delta` files on from the view's (J/K: the order the list
+   // shows, folded folders too), or null past the ends.
+   stepFile(view, delta) {
+-    const order = fileOrder(this.status, this.tree);
++    const order = fileOrder(this.listed(), this.tree);
+     const at = order.findIndex((r) => r.file.path === view.path && r.section.id === view.section);
+     const next = at >= 0 ? order[at + delta] : null;
+     return next ? this.findFile(next.file.path, next.section.id) : null;
+diff --color -ruN a/gitview/history.js b/gitview/history.js
+--- a/gitview/history.js	2026-12-29 20:22:46
++++ b/gitview/history.js	2026-12-29 20:22:46
+@@ -1,15 +1,21 @@
+ // The history view: its commits (from `json log`), the selection, the
+-// "branch only" filter, and how a commit row draws: the subject over
+-// "sha · when · author", refs (branches, tags) as small pills.
++// "branch only" filter, the search (`/`), and how a commit row draws: the
++// subject over "sha · when · author", refs (branches, tags) as small pills.
+ 
+ import { div } from "gpui-kit";
+ import { h_flex, v_flex } from "gpui-base";
+ import { gv, onArgs } from "./engine.js";
+ import { FileList } from "./filelist.js";
++import { matcher, searchKey } from "./search.js";
+ import { treeMode } from "./shared.js";
+ 
+ export const COMMIT_ROW = 44;
+ 
++const LIMIT = 200;
++// ponytail: the search looks in the newest 5000 commits, in memory; `git log
++// --grep` in the engine if a repo needs older ones.
++const SEARCH_LIMIT = 5000;
++
+ export class History {
+   // filter: only the branch's own commits (merge-base..HEAD).
+   constructor(filter) {
+@@ -17,23 +23,55 @@
+     this.selected = 0;
+     this.filter = filter;
+     this.loading = false;
++    this.query = ""; // the search: only commits with every word of it show
++    this.typing = false; // the keys go to the query
++    this.limit = LIMIT;
++    this.loadSeq = 0;
+   }
+ 
++  // The commits the view shows: all, or the ones the search finds in the
++  // subject, author, sha or refs, in any case.
++  shown() {
++    if (!this.query.trim()) return this.commits;
++    const hit = this.found;
++    if (hit?.commits === this.commits && hit.query === this.query) return hit.list;
++    const matches = matcher(this.query);
++    const list = this.commits.filter((c) => matches([c.subject, c.author, c.sha, ...(c.refs ?? [])].join("\n")));
++    this.found = { commits: this.commits, query: this.query, list };
++    return list;
++  }
++
++  search(query) {
++    this.query = query;
++    this.selected = 0;
++  }
++
++  // Every commit again, still on the one that was selected.
++  endSearch() {
++    const at = this.commits.indexOf(this.current());
++    this.typing = false;
++    this.query = "";
++    this.selected = Math.max(0, at);
++  }
++
+   // where: the working tree's {root, on, base}.
+   async load(where) {
++    const seq = ++this.loadSeq; // a newer load (the search's) started: this one's reply is dropped
+     this.loading = true;
+     try {
+-      const args = ["log", "--repo", where.root, "--root", "--limit", "200", ...onArgs(where.on)];
++      const args = ["log", "--repo", where.root, "--root", "--limit", String(this.limit), ...onArgs(where.on)];
+       if (this.filter) {
+         let base = where.base?.merge_base;
+         if (!base) base = (await gv(["status", "--repo", where.root, "--scope", "branch", ...onArgs(where.on)])).base?.merge_base;
+         if (base) args.push("--merge-base", base);
+         else this.filter = false;
+       }
+-      this.commits = (await gv(args)).commits ?? [];
+-      this.selected = Math.min(this.selected, Math.max(0, this.commits.length - 1));
++      const commits = (await gv(args)).commits ?? [];
++      if (seq !== this.loadSeq) return;
++      this.commits = commits;
++      this.selected = Math.min(this.selected, Math.max(0, this.shown().length - 1));
+     } finally {
+-      this.loading = false;
++      if (seq === this.loadSeq) this.loading = false;
+     }
+   }
+ 
+@@ -43,12 +81,12 @@
+   }
+ 
+   move(delta) {
+-    const n = this.commits.length;
++    const n = this.shown().length;
+     if (n) this.selected = Math.min(n - 1, Math.max(0, this.selected + delta));
+   }
+ 
+   current() {
+-    return this.commits[this.selected] ?? null;
++    return this.shown()[this.selected] ?? null;
+   }
+ }
+ 
+@@ -73,6 +111,26 @@
+   v.history.move(delta);
+   v.reveal(v.history.selected, { margin: COMMIT_ROW });
+ }
++
++// `/`: the keys go to the query. The first time, the older commits load too.
++export function startSearch(v, cx) {
++  v.history.typing = true;
++  if (v.history.limit === SEARCH_LIMIT) return;
++  v.history.limit = SEARCH_LIMIT;
++  loadLog(v, cx);
++}
++
++export function endSearch(v) {
++  v.history.endSearch();
++  v.reveal(v.history.selected, { center: true });
++}
++
++// A key while the query is typed: enter keeps what it found, esc drops it.
++export const logSearchKey = (v, e) => searchKey(v.history, e, {
++  move: (delta) => logMove(v, delta),
++  end: () => endSearch(v),
++  typed: () => v.reveal(0, { margin: COMMIT_ROW }),
++});
+ 
+ // A commit's files, as a file list of their own; the first one's diff shows.
+ export function openCommit(v, c, cx, target = null) {
+diff --color -ruN a/gitview/icons/split.svg b/gitview/icons/split.svg
+--- a/gitview/icons/split.svg	1970-01-01 07:00:00
++++ b/gitview/icons/split.svg	2026-12-29 20:22:46
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>
+\ No newline at end of file
+diff --color -ruN a/gitview/icons/unified.svg b/gitview/icons/unified.svg
+--- a/gitview/icons/unified.svg	1970-01-01 07:00:00
++++ b/gitview/icons/unified.svg	2026-12-29 20:22:46
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/></svg>
+\ No newline at end of file
+diff --color -ruN a/gitview/keys.js b/gitview/keys.js
+--- a/gitview/keys.js	2026-12-29 20:22:46
++++ b/gitview/keys.js	2026-12-29 20:22:46
+@@ -19,6 +19,8 @@
+ 
+ // Returns false for keys it leaves to the app.
+ export function handleKey(view, e, cx) {
++  const taken = MODES[view.mode].capture?.(view, e, cx) ?? null;
++  if (taken !== null) return taken;
+   const k = keyName(e);
+   const act = k && actionFor(tables(view), k);
+   if (!act) return false;
+diff --color -ruN a/gitview/main.js b/gitview/main.js
+--- a/gitview/main.js	2026-12-29 20:22:46
++++ b/gitview/main.js	2026-12-29 20:22:46
+@@ -678,9 +678,11 @@
+     if (!tab || !work || !MODES[this.mode].actsOnWork) return;
+     const view = liveView(viewIn(tab));
+     if (!view || view.commit || view.root !== work.where.root || view.on !== work.where.on) return;
+-    const there = work.findFile(view.path, view.section);
++    // One the search leaves out still shows: it's followed, not selected.
++    const listed = work.findFile(view.path, view.section);
++    const there = listed ?? (work.query ? work.hiddenFile(view.path, view.section) : null);
+     if (there) {
+-      if (!work.row()) work.select(there);
++      if (listed && !work.row()) work.select(there);
+       // Its rev moved (an agent wrote to it, it was staged in part): the
+       // pane reloads it, and its header follows the counts.
+       const now = work.viewFor(there);
+@@ -980,6 +982,12 @@
+     else if (!sameFile(view, this.work.viewFor(row))) this.select(row, cx, { open: false, browse: false });
+   }
+ 
++  // The listed row of the file the diff pane shows, or null.
++  shownRow() {
++    const view = liveView(viewIn(this.tab()));
++    return view && !view.commit ? this.work?.findFile(view.path, view.section) ?? null : null;
++  }
++
+   // ---- notes ----------------------------------------------------------------
+ 
+   notesKey() {
+@@ -1096,12 +1104,13 @@
+       })
+       .on_key_down((e, cx) => {
+         const mark = this.flash.mark();
++        const searching = MODES[this.mode].searched?.(this)?.typing; // its text stays out of the trace
+         if (this.typing) {
+           if (e.key !== "escape") return;
+           this.arrival = null; // a focusInput still checking: done
+           this.handle.focus(); // esc leaves the commit message
+         } else if (!this.key(e, cx)) return;
+-        this.tr.line("input", { key: e.key, mode: this.mode, scope: this.scope, row: this.list()?.row()?.key ?? null });
++        this.tr.line("input", { key: searching ? "…" : e.key, mode: this.mode, scope: this.scope, row: this.list()?.row()?.key ?? null });
+         this.flash.clearOlder(mark);
+         cx.stop_propagation();
+         cx.notify();
+diff --color -ruN a/gitview/modes.js b/gitview/modes.js
+--- a/gitview/modes.js	2026-12-29 20:22:46
++++ b/gitview/modes.js	2026-12-29 20:22:46
+@@ -8,9 +8,11 @@
+ //   log: the history · notes: the review notes
+ 
+ import { div } from "gpui-kit";
++import { v_flex } from "gpui-base";
+ import { commitBox, filesHeader, subHeader } from "./chrome.js";
+ import { renderRow, rowSize } from "./listview.js";
+-import { COMMIT_ROW, commitRow, loadLog, logMove, openCommit, openLog, toggleLogFilter } from "./history.js";
++import { COMMIT_ROW, commitRow, endSearch, loadLog, logMove, logSearchKey, openCommit, openLog, startSearch, toggleLogFilter } from "./history.js";
++import { searchBar, searchKey } from "./search.js";
+ import { treeMode } from "./shared.js";
+ import { editorLabel } from "./nvim.js";
+ 
+@@ -30,16 +32,46 @@
+ // stay at the bottom with no files, while loading or on an error.
+ const empty = (t, text) => div().flex_1().min_h(0).px(16).py(12).text_color(t.dim).child(text);
+ 
++// The search under a view's header, while there is one.
++const withSearch = (header, bar) => v_flex().flex_none().child(header).children([bar].filter(Boolean));
++
++// ---- the changed files' search (`/`) ----
++const startFileSearch = (v) => { if (v.work) v.work.typing = true; };
++
++// Every file again, on the one the diff pane shows.
++function endFileSearch(v) {
++  v.work.typing = false;
++  v.work.search("");
++  const row = v.shownRow();
++  if (row) v.work.select(row);
++  v.reveal(v.work.selectedIndex(), { center: true });
++}
++
++// While it's typed no diff loads: enter (or the arrows) shows the file.
++function fileSearchKey(v, e, cx) {
++  if (!v.work?.typing) {
++    if (!v.work?.query || e.key !== "escape") return null;
++    endFileSearch(v);
++    return true;
++  }
++  return searchKey(v.work, e, {
++    move: (delta) => v.move(delta, cx),
++    enter: () => { const row = v.work.row(); if (row?.kind === "file") v.select(row, cx); },
++    end: () => endFileSearch(v),
++    typed: () => v.reveal(v.work.selectedIndex(), { margin: 28 }),
++  });
++}
++
+ // A list of file rows (the changed files or a commit's).
+ function filesBody(v, t, focused, list) {
+   const rows = list?.rows ?? [];
+-  if (!rows.length) return empty(t, v.error ?? (list ? "No changes" : v.loads.busy() ? "Loading changes…" : "No folder"));
++  if (!rows.length) return empty(t, v.error ?? (list?.query ? "No file found" : list ? "No changes" : v.loads.busy() ? "Loading changes…" : "No folder"));
+   v.scroll.measure(padded(rows.map(rowSize)));
+   const ctx = {
+     t, selected: list.row()?.key, hover: v.hover, focused, tree: list.tree, inNvim: (row) => v.handedOff(row),
+-    onClick: (row, e, cx) => v.clickRow(row, e, cx),
++    onClick: (row, e, cx) => { list.typing = false; v.clickRow(row, e, cx); },
+     onHover: (row, h, cx) => v.hoverRow(row.key, h, cx),
+-    onAction: (op, row, cx) => { v.focusHere(cx); v.rowAction(op, row, cx); cx.notify(); },
++    onAction: (op, row, cx) => { list.typing = false; v.focusHere(cx); v.rowAction(op, row, cx); cx.notify(); },
+   };
+   return v.scroll.view(t, (i) => (i === 0 || i > rows.length ? div().h(6) : renderRow(rows[i - 1], ctx)));
+ }
+@@ -53,7 +85,9 @@
+     // `row`: show that one (a note's file, `line`: the note); else the diff
+     // pane goes back from a commit's file to the list's.
+     enter: (v, cx, { row, line } = {}) => (row ? v.select(row, cx, { line }) : v.reshowWork(cx)),
+-    header: (v, t, notes) => filesHeader(t, {
++    searched: (v) => v.work,
++    capture: fileSearchKey,
++    header: (v, t, notes) => withSearch(filesHeader(t, {
+       status: v.work?.status,
+       files: v.work?.files() ?? 0,
+       ...v.work?.totals(),
+@@ -64,7 +98,7 @@
+       onNotes: (cx) => { v.setMode("notes", cx); cx.notify(); },
+       onTree: (cx) => v.toggleTree(cx),
+       onLog: (cx) => { openLog(v, cx); cx.notify(); },
+-    }),
++    }), searchBar(t, v.work, v.work?.rows.filter((r) => r.kind === "file").length, () => startFileSearch(v))),
+     body: (v, t, focused) => filesBody(v, t, focused, v.work),
+     under: (v, t) => (v.scope === "worktree" && v.work
+       ? commitBox(t, v.commitInput, v.typing, v.work.status.sections.some((s) => s.id === "staged"), v.commitRunning(), (cx) => v.commit(cx), v.width < 320)
+@@ -76,6 +110,8 @@
+       { caps: ["enter"], label: enterLabel, rank: 3, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
+       { caps: ["x"], label: "discard", rank: 4, when: worktree, on: { x: (v, cx) => v.rowAction("discard", null, cx) } },
+       { caps: ["c"], label: "commit", rank: 5, when: worktree, on: { c: (v) => worktree(v) && v.commitInput.focus() } },
++      { caps: ["escape"], label: "end search", rank: 0.5, when: (v) => Boolean(v.work?.query), on: {} }, // fileSearchKey
++      { caps: ["/"], label: "search", rank: 5.5, on: { "/": startFileSearch } },
+       { caps: ["l"], label: "history", rank: 6, on: { l: (v, cx) => openLog(v, cx) } },
+       { caps: ["t"], label: "tree", rank: 7, on: { t: (v, cx) => v.toggleTree(cx) } },
+       { caps: ["n"], label: "notes", rank: 8, on: { n: back("notes") } },
+@@ -114,29 +150,34 @@
+     // `history`: a fresh one (`l`); loaded when it has no commits yet.
+     enter: (v, cx, { history } = {}) => {
+       if (history) v.history = history;
++      v.history.typing = false;
+       if (!v.history.commits.length) loadLog(v, cx);
+     },
+-    header: (v, t) => subHeader(t, {
++    // While the search is typed, every key is its (keys.js handleKey).
++    searched: (v) => v.history,
++    capture: (v, e) => (v.history.typing ? logSearchKey(v, e) : null),
++    header: (v, t) => withSearch(subHeader(t, {
+       title: "History",
+       detail: v.history.filter ? `since ${v.work?.where.base?.label ?? "the base"}` : v.work?.status.branch ?? "",
+       pill: v.history.filter ? "branch" : "all",
+       onPill: (cx) => { toggleLogFilter(v, cx); cx.notify(); },
+       loading: v.loads.shown(),
+       onBack: (cx) => { v.setMode("files", cx); cx.notify(); },
+-    }),
++    }), searchBar(t, v.history, v.history.shown().length, (cx) => startSearch(v, cx))),
+     body: (v, t, focused) => {
+-      const commits = v.history.commits;
++      const commits = v.history.shown();
+       // "Loading history…" only once it takes a while (the spinner's 250 ms).
+-      if (!commits.length) return empty(t, v.history.loading ? (v.loads.shown() ? "Loading history…" : "") : "No commits");
++      if (!commits.length) return empty(t, v.history.loading ? (v.loads.shown() ? "Loading history…" : "") : v.history.query ? "No commit found" : "No commits");
+       v.scroll.measure(padded(commits.map(() => COMMIT_ROW)));
+-      const ctx = { t, selected: v.history.selected, focused, onClick: (i, cx) => { v.focusHere(cx); v.history.selected = i; openCommit(v, commits[i], cx); cx.notify(); } };
++      const ctx = { t, selected: v.history.selected, focused, onClick: (i, cx) => { v.focusHere(cx); v.history.typing = false; v.history.selected = i; openCommit(v, commits[i], cx); cx.notify(); } };
+       return v.scroll.view(t, (i) => (i === 0 || i > commits.length ? div().h(6) : commitRow(commits[i - 1], i - 1, ctx)));
+     },
+     keys: [
+       { caps: ["j", "k"], label: "move", on: { j: (v) => logMove(v, 1), down: (v) => logMove(v, 1), k: (v) => logMove(v, -1), up: (v) => logMove(v, -1) } },
+       { caps: ["enter"], label: "files", rank: 1, on: { enter: (v, cx) => openCommit(v, v.history.current(), cx), right: (v, cx) => openCommit(v, v.history.current(), cx) } },
+-      { caps: ["w"], label: "branch / all", rank: 2, on: { w: (v, cx) => toggleLogFilter(v, cx) } },
+-      { caps: ["escape"], label: "back", rank: 3, on: { escape: back("files"), h: back("files"), left: back("files"), l: back("files") } },
++      { caps: ["/"], label: "search", rank: 2, on: { "/": (v, cx) => startSearch(v, cx) } },
++      { caps: ["w"], label: "branch / all", rank: 3, on: { w: (v, cx) => toggleLogFilter(v, cx) } },
++      { caps: ["escape"], label: (v) => (v.history?.query ? "end search" : "back"), rank: 4, on: { escape: (v, cx) => (v.history.query ? endSearch(v) : v.setMode("files", cx)), h: back("files"), left: back("files"), l: back("files") } },
+     ],
+   },
+   notes: {
+diff --color -ruN a/gitview/search.js b/gitview/search.js
+--- a/gitview/search.js	1970-01-01 07:00:00
++++ b/gitview/search.js	2026-12-29 20:22:46
+@@ -0,0 +1,56 @@
++// The search (`/`) of the list's views: the history's commits and the
++// changed files. What's searched (`s`: History, FileList) holds `query` and
++// `typing`; while typing, every plain key is the query's (keys.js).
++
++import { div } from "gpui-kit";
++import { h_flex } from "gpui-base";
++
++// A test for `query`: every word of it is in the text, in any case.
++export function matcher(query) {
++  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
++  return (text) => {
++    const low = text.toLowerCase();
++    return words.every((w) => low.includes(w));
++  };
++}
++
++// A key while the query is typed. `on`: {move(delta), enter(), end(), typed()}.
++// False for chords left to the app.
++export function searchKey(s, e, on) {
++  const m = e.modifiers ?? {};
++  if (m.platform || m.control || m.alt) return false;
++  if (e.key === "escape") on.end();
++  else if (e.key === "enter") {
++    s.typing = false;
++    on.enter?.();
++  } else if (e.key === "down" || e.key === "up") on.move(e.key === "down" ? 1 : -1);
++  else {
++    const char = e.key_char ?? (e.key === "space" ? " " : e.key.length === 1 ? (m.shift ? e.key.toUpperCase() : e.key) : "");
++    if (e.key === "backspace") s.search([...s.query].slice(0, -1).join(""));
++    else if (char >= " ") s.search(s.query + char);
++    on.typed();
++  }
++  return true;
++}
++
++// The query under the header, while it's typed or filters (else null);
++// `count`: what it found; a click edits it.
++export function searchBar(t, s, count, onEdit) {
++  if (!s || (!s.typing && !s.query)) return null;
++  return h_flex()
++    .id("gitview-search")
++    .h(30)
++    .flex_none()
++    .mx(6)
++    .mt(6)
++    .px(8)
++    .gap(6)
++    .items_center()
++    .rounded(7)
++    .border_1()
++    .border_color(s.typing ? t.accent : t.border)
++    .on_click((_e, cx) => { onEdit(cx); cx.notify(); })
++    .child(div().flex_none().text_color(t.accent).child("/"))
++    .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(s.query + (s.typing ? "▏" : "")))
++    .child(div().flex_none().text_size(11).text_color(t.dim).child(String(count)));
++}
+diff --color -ruN a/gitview/shared.js b/gitview/shared.js
+--- a/gitview/shared.js	2026-12-29 20:22:46
++++ b/gitview/shared.js	2026-12-29 20:22:46
+@@ -156,6 +156,9 @@
+ 
+ export const vimOn = () => shared("gitview.vim") === true;
+ export const setVim = (on) => setShared("gitview.vim", Boolean(on));
++// The diff pane draws side by side (`t`), for every pane.
++export const splitOn = () => shared("gitview.split") === true;
++export const setSplit = (on) => setShared("gitview.split", Boolean(on));
+ export const relativeOn = () => vimOn() && shared("gitview.vim.relative") !== false;
+ export const setRelative = (on) => setShared("gitview.vim.relative", Boolean(on));
+ 
+diff --color -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
+--- a/gitview-diff/chrome.js	2026-12-29 20:22:46
++++ b/gitview-diff/chrome.js	2026-12-29 20:22:46
+@@ -127,10 +127,10 @@
+     .when(Boolean(h.onSend), (e) => e.child(iconButton(t, "gitview-send", "send", "Send to an agent (p)", h.onSend)));
+ }
+ 
+-// Diff | Preview, the shown one raised; `onPick(preview, cx)`; `compact`:
+-// icons (diff, eye) instead of the words.
+-function segmented(t, preview, onPick, compact) {
+-  const seg = (label, on, value) =>
++// A switch of a few choices, the shown one raised. `segs`: [{label, icon,
++// on, value}]; `onPick(value, cx)`; `compact`: icons instead of the words.
++function segmented(t, segs, tip, onPick, compact) {
++  const seg = ({ label, icon: name, on, value }) =>
+     div()
+       .id(`gitview-show-${label.toLowerCase()}`)
+       .px(compact ? 4 : 7)
+@@ -143,7 +143,8 @@
+       .when(on, (e) => e.bg(t.raised).text_color(t.foreground))
+       .when(!on, (e) => e.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
+       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+-      .on_click((_e, cx) => onPick(value, cx));
++      .on_click((_e, cx) => onPick(value, cx))
++      .child(compact ? icon(name, 13, on ? t.foreground : t.muted) : label);
+   return h_flex()
+     .flex_none()
+     .p(1)
+@@ -151,15 +152,15 @@
+     .rounded(6)
+     .border_1()
+     .border_color(t.border)
+-    .tooltip("Diff or Preview (m)")
+-    .child(seg("Diff", !preview, false).child(compact ? icon("diff", 13, !preview ? t.foreground : t.muted) : "Diff"))
+-    .child(seg("Preview", preview, true).child(compact ? icon("eye", 13, preview ? t.foreground : t.muted) : "Preview"));
++    .tooltip(tip)
++    .children(segs.map(seg));
+ }
+ 
+ // The diff pane's: the file, its change, the scope tag, Diff | Preview
+-// for a file that previews (`rich`: {preview, onPick, compact}), ×. `view` null:
++// for a file that previews (`rich`: {preview, onPick, compact}), Unified | Split
++// (`split`: {on, onPick, compact}), ×. `view` null:
+ // "Diff". `onClose` null hides ×.
+-export function diffHeader(t, view, { loading, onClose, rich }) {
++export function diffHeader(t, view, { loading, onClose, rich, split }) {
+   return bar(t)
+     .when(!view, (e) => e.child(div().flex_1().font_semibold().text_color(t.muted).child("Diff")))
+     .when(Boolean(view), (e) =>
+@@ -169,7 +170,14 @@
+         .children(lineCounts(t, view.add, view.del))
+         .child(pill(t, view.scope)),
+     )
+-    .when(Boolean(view && rich), (e) => e.child(segmented(t, rich.preview, rich.onPick, rich.compact)))
++    .when(Boolean(view && split), (e) => e.child(segmented(t, [
++      { label: "Unified", icon: "unified", on: !split.on, value: false },
++      { label: "Split", icon: "split", on: split.on, value: true },
++    ], "Unified or side by side (t)", split.onPick, split.compact)))
++    .when(Boolean(view && rich), (e) => e.child(segmented(t, [
++      { label: "Diff", icon: "diff", on: !rich.preview, value: false },
++      { label: "Preview", icon: "eye", on: rich.preview, value: true },
++    ], "Diff or Preview (m)", rich.onPick, rich.compact)))
+     .child(spinner(t, loading))
+     .when(Boolean(onClose), (e) => e.child(iconButton(t, "gitview-diff-close", "x", "Close the diff", onClose)));
+ }
+diff --color -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
+--- a/gitview-diff/diffview.js	2026-12-29 20:22:46
++++ b/gitview-diff/diffview.js	2026-12-29 20:22:46
+@@ -18,21 +18,66 @@
+ // Diff rows, note cards and the composer in display order. A card follows
+ // the last row of its range on its saved side (new for legacy notes).
+ // Whole-file notes go first; the composer follows the selection's last
+-// row; a cut diff ends with {cut: rows}.
+-export function displayRows(diff, notes, composerAfter) {
++// row; a cut diff ends with {cut: rows}. `pairs` (pairRows): side by side,
++// an item is a line of it, {left, right: {row, index} | null, line}.
++export function displayRows(diff, notes, composerAfter, pairs = null) {
+   const out = [];
+   const pending = notes.filter((n) => n.end > 0);
+   for (const n of notes.filter((n) => n.end === 0)) out.push({ note: n });
+-  diff.rows.forEach((row, i) => {
+-    out.push({ row, index: i });
+-    for (const n of pending.filter((n) => n.end === lineOn(row, n))) out.push({ note: n });
++  const under = (i) => {
++    for (const n of pending.filter((n) => n.end === lineOn(diff.rows[i], n))) out.push({ note: n });
+     if (i === composerAfter) out.push({ composer: true });
+-  });
++  };
++  const at = (i) => (i === null ? null : { row: diff.rows[i], index: i });
++  if (!pairs) {
++    diff.rows.forEach((row, i) => {
++      out.push({ row, index: i });
++      under(i);
++    });
++  } else {
++    pairs.lines.forEach(({ left, right }, line) => {
++      out.push(left === right && diff.rows[left].k === "fold" ? { ...at(left), line } : { left: at(left), right: at(right), line });
++      for (const i of new Set([left, right])) if (i !== null) under(i);
++    });
++  }
+   // The engine sends 5 000 rows at most: say where it stopped.
+   if (diff.truncated) out.push({ cut: diff.rows.length });
+   return out;
+ }
+ 
++// The rows as lines of two sides: {lines: [{left, right}] (row indexes, or
++// null), lineOf: [each row's line]}. A change's removed lines face its added
++// ones in order; an unchanged row or a fold is on both sides.
++// ponytail: paired by order, not likeness, so a line added on top of a
++// rewritten block shifts its pairs; match by similarity if that reads badly.
++export function pairRows(rows) {
++  const lines = [];
++  const lineOf = new Array(rows.length);
++  let del = [], add = [];
++  const put = (left, right) => {
++    for (const i of [left, right]) if (i !== null) lineOf[i] = lines.length;
++    lines.push({ left, right });
++  };
++  const flush = () => {
++    for (let i = 0; i < Math.max(del.length, add.length); i++) put(del[i] ?? null, add[i] ?? null);
++    del = [];
++    add = [];
++  };
++  rows.forEach((row, i) => {
++    if (row.k === "add") add.push(i);
++    else {
++      if (row.k !== "del" || add.length) flush();
++      if (row.k === "del") del.push(i);
++      else put(i, i);
++    }
++  });
++  flush();
++  return { lines, lineOf };
++}
++
++// Whether a display item shows row i.
++export const holds = (item, i) => item.index === i || item.left?.index === i || item.right?.index === i;
++
+ export function rowSize(item) {
+   if (item.composer) return COMPOSER;
+   if (!item.note) return ROW;
+@@ -163,22 +208,32 @@
+ 
+ // ctx: {t, cursor, relative (relative numbers), selection: [a, b] | null, focused, composer (TextareaState),
+ // pending (the note being written), offsetX (sideways offset px),
+-// onDown(index, event, cx), onMove(index, cx), onDeleteNote(note, cx)}
++// cursorLine (the cursor's line, side by side), onDown(index, event, cx, side), onMove(index, cx), onDeleteNote(note, cx)}
+ export function renderRow(item, ctx) {
+   const { t } = ctx;
+   if (item.note) return noteCard(item.note, ctx);
+   if (item.composer) return composer(ctx);
+   if (item.cut) return div().h(ROW).flex_none().px(14).text_color(t.dim).child(`diff cut at ${String(item.cut).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} lines`);
+-  const { row, index } = item;
++  if (item.index === undefined) {
++    const half = (at, side) => (at ? codeRow(at, ctx, { side, line: item.line }) : div().flex_1().min_w(0).h_full().bg(`${String(t.foreground).slice(0, 7)}0a`));
++    return h_flex().w_full().h(ROW).flex_none().child(half(item.left, "left")).child(div().w(1).h_full().flex_none().bg(t.border)).child(half(item.right, "right"));
++  }
++  return codeRow(item, ctx, { line: item.line });
++}
++
++// One row of the diff; `side`: a half of a side by side line, `line`: that
++// line's number.
++function codeRow({ row, index }, ctx, { side = null, line = index }) {
++  const { t } = ctx;
+   const selected = ctx.selection && index >= ctx.selection[0] && index <= ctx.selection[1];
+   const cursor = index === ctx.cursor ? cursorTint(t, ctx.focused) : null;
+   const offset = ctx.offsetX ?? 0;
+   return h_flex()
+-    .id(`d${index}`)
++    .id(`d${index}${side ?? ""}`)
+     .relative()
+-    .w_full()
+     .h(ROW)
+-    .flex_none()
++    .when(!side, (e) => e.w_full().flex_none())
++    .when(Boolean(side), (e) => e.flex_1().min_w(0))
+     .overflow_hidden()
+     .when(row.k === "fold", (e) => e.cursor_pointer())
+     .when(Boolean(row.bg), (e) => e.bg(color(row.bg, t)))
+@@ -192,7 +247,7 @@
+       e
+         .child(div().absolute().inset_0().bg(cursor))
+         .child(div().absolute().top_0().bottom_0().left_0().w(2).bg(ctx.focused ? t.accent : t.dim)))
+-    .on_mouse_down("left", (e, cx) => ctx.onDown(index, e, cx))
++    .on_mouse_down("left", (e, cx) => ctx.onDown(index, e, cx, side))
+     .on_mouse_move((_e, cx) => ctx.onMove(index, cx))
+     // The text sits in a layer pushed left by the sideways offset, so the
+     // tail of a line wider than the pane comes into view; the row clips it.
+@@ -207,7 +262,9 @@
+         .items_center()
+         .children(
+           row.s.map(([text, fg, bg]) => {
+-            if (fg === "@gutter" && ctx.relative) [text, fg] = relativeGutter(text, index, ctx.cursor);
++            // An unchanged row's gutter is its new number: the left half's is the old one.
++            if (fg === "@gutter" && side === "left") text = `${String(row.o).padStart(text.length - 1)} `;
++            if (fg === "@gutter" && ctx.relative) [text, fg] = relativeGutter(text, line, ctx.cursorLine ?? ctx.cursor);
+             // A span tinted like its row is painted once: twice would stack the
+             // translucent tint (darker boxes behind the text).
+             const own = Boolean(bg) && !selected && bg !== row.bg;
+diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
+--- a/gitview-diff/main.js	2026-12-29 20:22:46
++++ b/gitview-diff/main.js	2026-12-29 20:22:46
+@@ -10,7 +10,8 @@
+ // saves, esc cancels); on a note's lines e rewrites it and d deletes it;
+ // enter opens nvim at the cursor (on a fold: unfolds); s/u/x stage,
+ // unstage, discard the file; J/K next/previous file of the list; m Diff or
+-// Preview (markdown, images, SVGs: preview.js); p sends the notes; esc
++// Preview (markdown, images, SVGs: preview.js); t unified or side by side;
++// = unfolds the unchanged lines or folds them again; p sends the notes; esc
+ // clears. V (or the footer's switch) adds vim motions, off by default
+ // (vim.js: counts, gg, :<line>, ]c, ctrl-d/u, zz, 0/$, y, /search, relative
+ // numbers). Commands: `gitview-diff.key:<key>`, `gitview-diff.note:<text>`,
+@@ -23,7 +24,7 @@
+ import { gv, message } from "./engine.js";
+ import { diffArgs, isDark, sameFile, sameShown } from "./model.js";
+ import { allowed, confirmDiscard, sendNotes, takeDiscard } from "./actions.js";
+-import { addNote, answerIn, ask, cursorIn, liveView, notesKey, notesForView, previewOff, relativeOn, removeNotes, setCursor, setPreviewOff, setVim, updateNote, viewIn, vimOn } from "./shared.js";
++import { addNote, answerIn, ask, cursorIn, liveView, notesKey, notesForView, previewOff, relativeOn, removeNotes, setCursor, setPreviewOff, setSplit, setVim, splitOn, updateNote, viewIn, vimOn } from "./shared.js";
+ import { diffPane } from "./layout.js";
+ import { Flash, Loads, commandLoop, debounced, keyEvent, keyName, takeKeyboard } from "./modkit.js";
+ import { panePlacement } from "./placement.js";
+@@ -52,14 +53,16 @@
+ // The pane's keys (keymap.js): the handling, the footer's keycaps and the
+ // keys card.
+ const KEYS = [
+-  { caps: ["j", "k"], label: "move", on: { j: inDiff((v) => v.line(1)), down: inDiff((v) => v.line(1)), k: inDiff((v) => v.line(-1)), up: inDiff((v) => v.line(-1)) } },
+-  { caps: ["pageup", "pagedown"], label: "a page", on: { pagedown: inDiff((v) => v.line(v.page())), space: inDiff((v) => v.line(v.page())), pageup: inDiff((v) => v.line(-v.page())) } },
++  { caps: ["j", "k"], label: "move", on: { j: inDiff((v) => v.step(1)), down: inDiff((v) => v.step(1)), k: inDiff((v) => v.step(-1)), up: inDiff((v) => v.step(-1)) } },
++  { caps: ["pageup", "pagedown"], label: "a page", on: { pagedown: inDiff((v) => v.step(v.page())), space: inDiff((v) => v.step(v.page())), pageup: inDiff((v) => v.step(-v.page())) } },
+   // With vim on, g waits for gg: the card lists VIM_KEYS' gg / G instead.
+   { caps: ["g", "G"], label: "top / bottom", when: () => !vimOn(), on: { g: inDiff((v) => v.line(-Infinity)), home: inDiff((v) => v.line(-Infinity)), G: inDiff((v) => v.line(Infinity)), end: inDiff((v) => v.line(Infinity)) } },
+   { caps: ["h", "l"], label: "scroll sideways", on: { h: inDiff((v) => v.sideways(-1)), left: inDiff((v) => v.sideways(-1)), l: inDiff((v) => v.sideways(1)), right: inDiff((v) => v.sideways(1)) } },
+   { caps: ["s"], label: "stage", rank: 1, on: { s: (v, cx) => v.act("stage", cx) } },
+   { caps: ["u"], label: "unstage", rank: 2, on: { u: (v, cx) => v.act("unstage", cx) } },
+   { caps: ["m"], label: "diff / preview", rank: 4, when: (v) => Boolean(previewKind(v.view)), on: { m: (v, cx) => v.togglePreview(cx) } },
++  { caps: ["t"], label: () => (splitOn() ? "unified" : "side by side"), rank: 4.2, when: diffShown, on: { t: inDiff((v) => v.toggleSplit()) } },
++  { caps: ["="], label: (v) => (v.unfold ? "fold" : "unfold"), rank: 4.4, when: diffShown, on: { "=": inDiff((v, cx) => v.toggleFolds(cx)) } },
+   { caps: ["v"], label: "select", rank: 5, when: diffShown, on: { v: inDiff((v) => { v.anchor = v.anchor === null ? v.cursor : null; }) } },
+   { caps: ["a"], label: "note", rank: 6, when: diffShown, on: { a: inDiff((v) => v.annotate()) } },
+   { caps: ["enter"], label: (v) => editorLabel(v.view?.root, v.view?.on), rank: 3, on: { enter: (v, cx) => v.enterKey(cx) } },
+@@ -95,6 +98,7 @@
+     this.diff = EMPTY;
+     this.cursor = 0;
+     this.anchor = null;
++    this.side = "right"; // side by side: the half the cursor keeps to
+     this.vim = new Vim();
+     this.vimWas = vimOn(); // the switch as the last key saw it (a flip elsewhere drops what's pending)
+     this.dragging = false;
+@@ -336,7 +340,7 @@
+ 
+   // How far row i is below the top of the view (px), null when not drawn.
+   rowOffset(i) {
+-    const at = this.display?.findIndex((d) => d.index === i) ?? -1;
++    const at = this.display?.findIndex((d) => diffs.holds(d, i)) ?? -1;
+     return at >= 0 && this.scroll.offsets[at] !== undefined ? this.scroll.offsets[at] - this.scroll.top : null;
+   }
+ 
+@@ -378,6 +382,34 @@
+     this.publishCursor();
+   }
+ 
++  // Side by side: the rows as lines of two sides (null: unified).
++  pairs() {
++    if (!splitOn()) return null;
++    if (this.paired?.rows !== this.diff.rows) this.paired = { rows: this.diff.rows, ...diffs.pairRows(this.diff.rows) };
++    return this.paired;
++  }
++
++  // The line row i is drawn on.
++  lineNo(i) {
++    return this.pairs()?.lineOf[i] ?? i;
++  }
++
++  // j/k and pages: by drawn line; side by side the cursor keeps to its half
++  // where the line has it.
++  step(delta) {
++    const lines = this.pairs()?.lines;
++    if (!lines?.length) return this.line(delta);
++    const { left, right } = lines[Math.min(lines.length - 1, Math.max(0, this.lineNo(this.cursor) + delta))];
++    this.line((this.side === "left" ? left ?? right : right ?? left) - this.cursor);
++  }
++
++  // t, or the header's Unified | Split: the cursor's line stays where it is.
++  toggleSplit(on = !splitOn()) {
++    const offset = this.rowOffset(this.cursor);
++    setSplit(on);
++    if (offset !== null) this.pendingAnchor = { row: this.cursor, offset };
++  }
++
+   // h/l and ←/→: scroll the rows sideways by 4 columns a press (the cursor
+   // stays on its line; only the view moves). on_key_down redraws after a
+   // handled key, so this one doesn't notify.
+@@ -395,9 +427,15 @@
+   // The sideways content width, from the data: the widest row's display
+   // columns plus room, at one column's width. Redraws when it changed.
+   sizeContent(cx) {
+-    if (this.scroll.setContent((this.maxCols + PAD_COLS) * this.col)) cx?.notify();
++    if (this.scroll.setContent(this.contentWidth())) cx?.notify();
+   }
+ 
++  // Side by side a line has half the width: the other half on top, so its
++  // end still scrolls into view.
++  contentWidth() {
++    return (this.maxCols + PAD_COLS) * this.col + (splitOn() ? this.scroll.vw / 2 : 0);
++  }
++
+   // One column's measured width (px), from the probe: on a font, size or
+   // zoom change it re-sizes the content and redraws.
+   setColumn(col, cx) {
+@@ -603,6 +641,12 @@
+     if (this.view) this.loadDiff(cx, { keep: true });
+   }
+ 
++  // `=`: every fold of this file open, or folded again.
++  toggleFolds(cx) {
++    this.unfold = !this.unfold;
++    if (this.view) this.loadDiff(cx, { keep: true });
++  }
++
+   command(command, cx) {
+     const [what, ...rest] = command.split(":");
+     if (command === "focus") takeKeyboard(this, cx);
+@@ -628,7 +672,8 @@
+ 
+   // ---- mouse ----------------------------------------------------------------
+ 
+-  down(index, e, cx) {
++  down(index, e, cx, side = null) {
++    if (side) this.side = side;
+     this.focusHere(cx);
+     this.vim.reset();
+     this.flash.clear();
+@@ -720,21 +765,21 @@
+     const notes = key && of ? notesForView(key, of).filter((n) => n.id !== this.pendingNote?.edit) : [];
+     // The display rows and their heights only when what they're made of
+     // changed (a render comes on every wheel tick and any shared write).
+-    const dispKey = [this.diff, notes.map((n) => `${n.id}:${n.text}`).join(), this.pendingNote ? this.pendingNote.after : -1];
++    const dispKey = [this.diff, notes.map((n) => `${n.id}:${n.text}`).join(), this.pendingNote ? this.pendingNote.after : -1, this.pairs(), splitOn() ? this.scroll.vw : 0];
+     if (!this.dispKey || dispKey.some((k, i) => k !== this.dispKey[i])) {
+-      this.display = diffs.displayRows(this.diff, notes, dispKey[2]);
++      this.display = diffs.displayRows(this.diff, notes, dispKey[2], dispKey[3]);
+       this.scroll.measure(this.display.map(diffs.rowSize));
+       // The sideways range from the data: recomputed each time the diff
+       // changes, so it shrinks after a reload or a smaller font too.
+       this.maxCols = diffs.widestColumns(this.diff.rows);
+-      this.scroll.setContent((this.maxCols + PAD_COLS) * this.col);
++      this.scroll.setContent(this.contentWidth());
+       this.dispKey = dispKey;
+     }
+     if (this.pendingAnchor) {
+       // The kept line back where it was on screen.
+       const a = this.pendingAnchor;
+       this.pendingAnchor = null;
+-      const at = this.display.findIndex((d) => d.index === a.row);
++      const at = this.display.findIndex((d) => diffs.holds(d, a.row));
+       if (at >= 0) {
+         this.scroll.top = this.scroll.offsets[at] - a.offset;
+         this.scroll.clamp();
+@@ -744,12 +789,13 @@
+       // Rows and their display places now agree: scroll to the one asked for.
+       const r = this.pendingReveal;
+       this.pendingReveal = null;
+-      const at = Math.max(0, this.display.findIndex((d) => d.index === r.row)) + (r.after ? 1 : 0);
++      const at = Math.max(0, this.display.findIndex((d) => diffs.holds(d, r.row))) + (r.after ? 1 : 0);
+       this.scroll.reveal(at, r);
+     }
+     const ctx = {
+       t,
+       cursor: this.cursor,
++      cursorLine: this.lineNo(this.cursor),
+       relative: relativeOn(),
+       selection: this.selection(),
+       focused,
+@@ -759,7 +805,7 @@
+       // Sideways scrolling: how far the text is pushed left (the tint,
+       // selection and cursor bar stay in the visible width).
+       offsetX: this.scroll.left,
+-      onDown: (i, e, cx) => this.down(i, e, cx),
++      onDown: (i, e, cx, side) => this.down(i, e, cx, side),
+       onMove: (i, cx) => this.over(i, cx),
+       onDeleteNote: (n, cx) => { removeNotes(key, [n.id]); cx.notify(); },
+     };
+@@ -817,6 +863,7 @@
+       .child(diffHeader(t, this.view, {
+         loading: this.loads.shown(),
+         onClose: this.place.closeButton ? () => this.closePane() : null,
++        split: preview ? null : { on: splitOn(), compact: this.width < 640, onPick: (on, cx) => { this.toggleSplit(on); cx.notify(); } },
+         rich: rich ? { preview, compact: this.width < 420, onPick: (on, cx) => { this.togglePreview(cx, on); cx.notify(); } } : null,
+       }))
+       .child(body)
+diff --color -ruN a/gitview-diff/shared.js b/gitview-diff/shared.js
+--- a/gitview-diff/shared.js	2026-12-29 20:22:46
++++ b/gitview-diff/shared.js	2026-12-29 20:22:46
+@@ -156,6 +156,9 @@
+ 
+ export const vimOn = () => shared("gitview.vim") === true;
+ export const setVim = (on) => setShared("gitview.vim", Boolean(on));
++// The diff pane draws side by side (`t`), for every pane.
++export const splitOn = () => shared("gitview.split") === true;
++export const setSplit = (on) => setShared("gitview.split", Boolean(on));
+ export const relativeOn = () => vimOn() && shared("gitview.vim.relative") !== false;
+ export const setRelative = (on) => setShared("gitview.vim.relative", Boolean(on));
+ 
+diff --color -ruN a/gitview-diff/vim.js b/gitview-diff/vim.js
+--- a/gitview-diff/vim.js	2026-12-29 20:22:46
++++ b/gitview-diff/vim.js	2026-12-29 20:22:46
+@@ -16,7 +16,7 @@
+ // Rows are the pane's rows (a removed line is a row, a fold is a row): the
+ // relative numbers in the gutter are what j/k counts.
+ 
+-import { ROW } from "./diffview.js";
++import { ROW, holds } from "./diffview.js";
+ import { relativeOn, setRelative } from "./shared.js";
+ 
+ // The keys card's table for the bundle (keymap.js entries; Vim.key handles
+@@ -157,8 +157,8 @@
+     this.count = "";
+     const rows = v.diff.rows;
+     switch (ch) {
+-      case "j": case "down": return v.line(count ?? 1), true;
+-      case "k": case "up": return v.line(-(count ?? 1)), true;
++      case "j": case "down": return v.step(count ?? 1), true;
++      case "k": case "up": return v.step(-(count ?? 1)), true;
+       case "G": return count ? this.goLine(v, count) : v.line(Infinity), true;
+       case "0": return (v.scroll.left = 0), true;
+       case "$": return (v.scroll.left = v.scroll.range()), v.scroll.clampX(), true;
+@@ -243,9 +243,9 @@
+   // ctrl-d / ctrl-u: the cursor and the view half a page.
+   half(v, dir) {
+     const rows = Math.max(1, Math.floor(v.page() / 2));
+-    const before = v.cursor;
+-    v.line(dir * rows);
+-    v.scroll.top += (v.cursor - before) * ROW;
++    const before = v.lineNo(v.cursor);
++    v.step(dir * rows);
++    v.scroll.top += (v.lineNo(v.cursor) - before) * ROW;
+     v.scroll.clamp();
+   }
+ 
+@@ -253,7 +253,7 @@
+   // at the bottom.
+   place(v, where) {
+     const s = v.scroll;
+-    const at = v.display.findIndex((d) => d.index === v.cursor);
++    const at = v.display.findIndex((d) => holds(d, v.cursor));
+     if (at < 0 || !s.offsets[at + 1]) return;
+     const a = s.offsets[at], b = s.offsets[at + 1];
+     s.top = where === "t" ? a : where === "b" ? b - s.height : a - (s.height - (b - a)) / 2;
