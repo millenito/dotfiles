@@ -295,7 +295,7 @@
           "id": "tabs",
           "type": "block",
           "content": {
-            "mod": "sheet-tabs"
+            "mod": "sheet-tabs-preview"
           },
           "size": {
             "px": 46
@@ -391,6 +391,25 @@
                       "radius": 10
                     }
                   ]
+                },
+                {
+                  "id": "preview-panel",
+                  "type": "column",
+                  "children": [
+                    {
+                      "id": "preview",
+                      "type": "block",
+                      "content": {
+                        "mod": "preview"
+                      }
+                    }
+                  ],
+                  "size": {
+                    "px": 600
+                  },
+                  "min": 320,
+                  "max": 1400,
+                  "hidden": true
                 },
                 {
                   "id": "panel",

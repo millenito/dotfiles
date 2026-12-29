@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
-# Herdr app: the "chat" layout (main-copy + herdr-chat-plus's Chat view).
-# Run after installing or updating herdr-chat-plus or herdr-nvim: they
-# overwrite the layout, and the two mods below hold copies of their files.
+# Herdr app: the "millenito" layout (main-copy + herdr-chat-plus's Chat view and
+# herdr-preview's panel). Run after installing or updating herdr-chat-plus,
+# herdr-nvim, herdr-preview or Herdr itself: they overwrite the layout or the
+# patches, and the mods below hold copies of their files.
 set -euo pipefail
 src="$(cd "$(dirname "$0")/.." && pwd)/.config/herdr-app"
 app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
+
+# herdr-chat-plus only shows its Chat view in a layout named "chat".
+for m in chat chat-pane chat-tabs; do
+    perl -pi -e 's/shared\("layout"\) === "chat"/shared("layout") === "millenito"/' "$app/mods/$m/presentation.js"
+    grep -q '=== "millenito"' "$app/mods/$m/presentation.js" || echo "warning: herdr-chat-plus changed: $m does not know the millenito layout" >&2
+done
 
 # herdr-chat-plus bug: the New chat popup has no terminal yet, and crashes
 # reading its report. Does nothing once it's fixed upstream.
@@ -27,6 +34,28 @@ grep -q 'ask-view.js' "$app/mods/chat/main.js" || perl -pi -e '
     s/^(  submitCustomPrompt\(text, cx\) \{\n)/$1    if (askText(this, text, cx)) return;\n/' "$app/mods/chat/main.js"
 [ "$(grep -cE 'ask-view\.js|= askBox\(this|askText\(this' "$app/mods/chat/main.js")" = 3 ] || echo "warning: herdr-chat-plus changed: the question card is not (fully) patched in" >&2
 
+# herdr-preview's panel in this layout: a copy of Herdr's tab bar with its button,
+# and its web view moved in by the sheet's right margin.
+mkdir "$stage/sheet-tabs-preview"
+cp "$app"/mods/sheet-tabs/*.{js,json,svg} "$stage/sheet-tabs-preview/"
+rm -f "$stage/sheet-tabs-preview/jsconfig.json"
+perl -pi -e '
+    s/^(\s*)(const enabled = shared\("workspace\.panels"\).*\n)/$1$2$1const preview = findNode(root, "preview-panel");\n/;
+    s/(\? 86 : 0\));/$1 + (preview ? 88 : 0);/;
+    s/(panel === "changes"\)\.length \* 32);/$1 + (preview ? 32 : 0);/;
+    s/const on = (panel && .* === id);/const on = id === "preview" ? !preview.hidden : $1;/;
+    s/=> (this\.choosePanel\(space, on \? null : id, cx\))\)/=> id === "preview" ? run("layout.toggle", { id: "preview-panel" }) : $1)/;
+    s/^(\s*)(\.when\(panelIcons && enabled\.includes\("changes"\).*\n)/$1$2$1.when(panelIcons && Boolean(preview), el => el.child(panelButton("preview", "Preview", "mods\/preview-tabs\/preview.svg")))\n/' "$stage/sheet-tabs-preview/main.js"
+[ "$(grep -cE 'const preview = |\(preview \? |=== "preview" \?|panelButton\("preview"' "$stage/sheet-tabs-preview/main.js")" = 6 ] || echo "warning: Herdr's tab bar changed: the Preview button is not (fully) patched in" >&2
+if [ -f "$app/mods/preview/main.js" ]; then
+    perl -pi -e '
+        s/right: padH \+ \(files/right: padH + (findNode(root, "sheet-right-margin")?.size?.px ?? 0) + (files/;
+        s/\(body\?\.gap \?\? 0\)/(body?.gap ?? findNode(root, "sheet")?.divider?.width ?? 0)/' "$app/mods/preview/main.js"
+    grep -q 'sheet-right-margin.*"sheet")' "$app/mods/preview/main.js" || echo "warning: herdr-preview changed: its web view will be a few pixels off" >&2
+else
+    echo "warning: herdr-preview is not installed: the Preview panel will not work" >&2
+fi
+
 for m in nvim-chat-header chat-follow; do
     mkdir -p "$stage/$m/chat"
     cp "$src/mods/$m"/*.js* "$stage/$m/"
@@ -37,10 +66,19 @@ mkdir "$stage/nvim-chat-header/base"
 cp "$app/mods/herdr-nvim-header/main.js" "$stage/nvim-chat-header/base/"
 cp -R "$app/mods/herdr-nvim-header/gen" "$stage/nvim-chat-header/base/"
 
-for m in nvim-chat-header chat-follow; do herdr-app check "$stage/$m"; done
-for m in nvim-chat-header chat-follow; do
+for m in nvim-chat-header chat-follow sheet-tabs-preview; do herdr-app check "$stage/$m"; done
+for m in nvim-chat-header chat-follow sheet-tabs-preview; do
     rm -rf "${app:?}/mods/$m"
     cp -R "$stage/$m" "$app/mods/$m"
 done
-cp "$src/layouts/chat.json" "$app/layouts/chat.json"
-echo "chat layout installed"
+cp "$src/layouts/millenito.json" "$app/layouts/millenito.json"
+# herdr-chat-plus's own layout, back after its updates (it keeps a backup).
+if [ -e "$app/layouts/chat.json" ]; then
+    if herdr-app status | grep -q '"layout": "chat"'; then
+        herdr-app do layout.switch --name millenito >/dev/null
+        sleep 1
+        herdr-app do mod.open --name tui-keys >/dev/null # stops on a layout switch
+    fi
+    rm "$app/layouts/chat.json"
+fi
+echo "millenito layout installed"

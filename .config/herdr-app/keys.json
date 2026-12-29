@@ -110,7 +110,7 @@
     "ctrl-k": "tui-keys.up",
     "ctrl-l": "tui-keys.right"
   },
-  "layout:chat": {
+  "layout:millenito": {
     "alt-space": "tui-keys.prefix",
     "ctrl-h": "tui-keys.left",
     "ctrl-j": "tui-keys.down",
