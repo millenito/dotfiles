@@ -79,7 +79,8 @@
     "cmd-o": "herdr-nvim.pick",
     "cmd-shift-e": "herdr-nvim.reveal",
     "cmd-shift-g": "mod.open:gitview-sidebar",
-    "cmd-g": "mod.open:gitview-tab"
+    "cmd-g": "mod.open:gitview-tab",
+    "cmd-shift-n": "mod.open:chat"
   },
   "terminal": {
     "cmd-f": "terminal.search",
@@ -107,5 +108,14 @@
     "ctrl-j": "tui-keys.down",
     "ctrl-k": "tui-keys.up",
     "ctrl-l": "tui-keys.right"
+  },
+  "layout:chat": {
+    "alt-space": "tui-keys.prefix",
+    "ctrl-h": "tui-keys.left",
+    "ctrl-j": "tui-keys.down",
+    "ctrl-k": "tui-keys.up",
+    "ctrl-l": "tui-keys.right",
+    "cmd-i": "chat-follow.toggle",
+    "cmd-;": "chat.side"
   }
 }
