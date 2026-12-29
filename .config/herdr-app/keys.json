@@ -80,7 +80,8 @@
     "cmd-shift-e": "herdr-nvim.reveal",
     "cmd-shift-g": "mod.open:gitview-sidebar",
     "cmd-g": "mod.open:gitview-tab",
-    "cmd-shift-n": "mod.open:chat"
+    "cmd-shift-n": "mod.open:chat",
+    "cmd-shift-f": "mod.open:redline-tab"
   },
   "terminal": {
     "cmd-f": "terminal.search",
