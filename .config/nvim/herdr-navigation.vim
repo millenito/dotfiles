@@ -7,13 +7,18 @@
 " Load it from your vimrc, e.g.:
 "   source /path/to/vim-herdr-navigation/editor/vim.vim
 "
-" Only active inside a herdr pane (guards on $HERDR_PANE_ID).
+" Only active inside a herdr pane (guards on $HERDR_PANE_ID, or $HC_TERMINAL_ID
+" in the Herdr app).
 
-if empty($HERDR_PANE_ID)
+if empty($HERDR_PANE_ID) && empty($HC_TERMINAL_ID)
   finish
 endif
 
 function! s:HerdrFocus(dir) abort
+  if empty($HERDR_PANE_ID)
+    call system('herdr-app do pane.go:' . a:dir)
+    return
+  endif
   let l:herdr = empty($HERDR_BIN_PATH) ? 'herdr' : $HERDR_BIN_PATH
   call system(shellescape(l:herdr) . ' pane focus --direction ' . a:dir . ' --current')
 endfunction

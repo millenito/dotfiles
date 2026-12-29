@@ -219,6 +219,16 @@ if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
     [[ -d ~/.config/herdr && ! -L ~/.config/herdr ]] && cp -R ~/.config/herdr ~/"${BACKUP}"/.config && rm -rf ~/.config/herdr
     ln -sfnv $(pwd)/.config/herdr ~/.config/
 fi
+read -p $'\e[1;93mCopy Herdr desktop app configs? (Y/N)\e[0m: ' confirm
+if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+    # Linked one by one: the app keeps sockets, state and its own files in the same folder
+    mkdir -p ~/.config/herdr-app/{themes,mods} ~/"${BACKUP}"/.config/herdr-app/{themes,mods}
+    for f in keys.json settings.json themes/dracula.json mods/tui-keys; do
+        [[ -e ~/.config/herdr-app/$f && ! -L ~/.config/herdr-app/$f ]] && mv ~/.config/herdr-app/$f ~/"${BACKUP}"/.config/herdr-app/$f
+        ln -sfnv $(pwd)/.config/herdr-app/$f ~/.config/herdr-app/$f
+    done
+    echo "Open the Herdr app, then run once: herdr-app do mod.open --name tui-keys"
+fi
 
 #### Claude Code (AI Agent) #############################################################
 if [[ ! $(command -v claude 2>&1) ]]; then

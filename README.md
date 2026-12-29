@@ -57,7 +57,7 @@ done
 | Area | Current | 🗄️ Legacy |
 |------|---------|-----------|
 | Shell | `.zshrc`, `.zshenv`, `.profile` (zsh + zgen, vi mode) | `.bashrc` |
-| Terminal / multiplexer | `.config/ghostty`, `.config/herdr` | `.config/iterm2`, `.config/alacritty`, `.config/termite`, `.tmux.conf` |
+| Terminal / multiplexer | `.config/ghostty`, `.config/herdr`, `.config/herdr-app` (desktop app; after editing `keys.json` or `settings.json` here, `touch -h` its link in `~/.config/herdr-app` to reload) | `.config/iterm2`, `.config/alacritty`, `.config/termite`, `.tmux.conf` |
 | Editors | `.config/zed`, `.config/nvim`, `.ideavimrc` (JetBrains) | `.vimrc`, `.config/lvim`, `.config/oni` |
 | AI agents | `.claude/` — `CLAUDE.md`, status line, `/dino` mod, starter `settings.json` | |
 | macOS input / launcher | `.config/karabiner`, `.config/linearmouse`, `raycast/` | `.config/yabai`, `.config/skhd` |
