@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Herdr app: the "millenito" layout (main-copy + herdr-chat-plus's Chat view and
-# herdr-preview's panel). Run after installing or updating herdr-chat-plus,
-# herdr-nvim, herdr-preview or Herdr itself: they overwrite the layout or the
-# patches, and the mods below hold copies of their files.
+# herdr-preview's and herdr-artifacts' panels). Run after installing or updating
+# herdr-chat-plus, herdr-nvim, herdr-preview, herdr-artifacts or Herdr itself:
+# they overwrite the layout or the patches, and the mods below hold copies of
+# their files.
 set -euo pipefail
 src="$(cd "$(dirname "$0")/.." && pwd)/.config/herdr-app"
 app="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
@@ -34,19 +35,47 @@ grep -q 'ask-view.js' "$app/mods/chat/main.js" || perl -pi -e '
     s/^(  submitCustomPrompt\(text, cx\) \{\n)/$1    if (askText(this, text, cx)) return;\n/' "$app/mods/chat/main.js"
 [ "$(grep -cE 'ask-view\.js|= askBox\(this|askText\(this' "$app/mods/chat/main.js")" = 3 ] || echo "warning: herdr-chat-plus changed: the question card is not (fully) patched in" >&2
 
-# herdr-preview's panel in this layout: a copy of Herdr's tab bar with its button,
-# and its web view moved in by the sheet's right margin.
+# herdr-artifacts (github.com/jmoyers/herdr-artifacts, its artifacts/ folder copied
+# to mods/artifacts; its Claude hooks are not needed) misses artifacts made through
+# the MCP server: patches/artifacts rewrites those calls for its scanner.
+if [ -f "$app/mods/artifacts/artifacts.py" ]; then
+    cp "$src/patches/artifacts/mcp_calls.py" "$app/mods/artifacts/"
+    grep -q 'mcp_calls' "$app/mods/artifacts/artifacts.py" || perl -pi -e '
+        s/^(from datetime import datetime\n)/$1\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\nfrom mcp_calls import native\n/;
+        s/^((?:PARSER|DATES)_VERSION = )(\d+)$/$1"$2-mcp"/;
+        s/for block in message\["content"\]:/for block in map(native, message["content"]):/;
+        s/^(\s*)(action = inp\.get\("action"\) or "publish"\n)/$1$2$1if "- (mcp) " in text and action != "list":\n$1    for m in LIST_ROW_RE.finditer(text):\n$1        self.learn_title(m.group(2), m.group(1), "server")\n/' "$app/mods/artifacts/artifacts.py"
+    [ "$(grep -cE 'import native|-mcp"$|map\(native|\(mcp\) ' "$app/mods/artifacts/artifacts.py")" = 6 ] || echo "warning: herdr-artifacts changed: MCP artifacts are not (fully) patched in" >&2
+    # A click opens the artifact in the Preview panel instead of the browser.
+    cp "$src/patches/artifacts/open-artifact.js" "$app/mods/artifacts/"
+    grep -q 'open-artifact' "$app/mods/artifacts/main.js" || perl -pi -e '
+        s/^(import .* from "herdr";\n)/$1import { openArtifact } from ".\/open-artifact.js";\n/;
+        s/if \(r\) cx\.open_url\(r\.url\);/if (r) r.kind === "artifact" ? cx.spawn((cx) => openArtifact(r.item, cx)) : cx.open_url(r.url);/;
+        s/if \(first\) cx\.open_url\(first\.url\);/if (first) cx.spawn((cx) => openArtifact(first, cx));/;
+        s/\(_e, cx\) => cx\.open_url\(a\.url\)/(e, cx) => cx.spawn((cx) => openArtifact(a, cx, e))/;
+        s/\(_e, cx\) => cx\.open_url\(r\.url\)/(e, cx) => r.kind === "artifact" ? cx.spawn((cx) => openArtifact(r.item, cx, e)) : cx.open_url(r.url)/' "$app/mods/artifacts/main.js"
+    [ "$(grep -c 'openArtifact' "$app/mods/artifacts/main.js")" = 5 ] || echo "warning: herdr-artifacts changed: clicks are not (fully) patched to open the Preview panel" >&2
+else
+    echo "warning: herdr-artifacts is not installed: the Artifacts panel will not work" >&2
+fi
+
+# herdr-preview's and herdr-artifacts' panels in this layout: a copy of Herdr's tab
+# bar with their buttons (`sheet-tabs-preview.artifacts` in keys.json is a click on
+# Artifacts), and the preview's web view moved in by the sheet's right margin.
 mkdir "$stage/sheet-tabs-preview"
 cp "$app"/mods/sheet-tabs/*.{js,json,svg} "$stage/sheet-tabs-preview/"
 rm -f "$stage/sheet-tabs-preview/jsconfig.json"
 perl -pi -e '
-    s/^(\s*)(const enabled = shared\("workspace\.panels"\).*\n)/$1$2$1const preview = findNode(root, "preview-panel");\n/;
-    s/(\? 86 : 0\));/$1 + (preview ? 88 : 0);/;
-    s/(panel === "changes"\)\.length \* 32);/$1 + (preview ? 32 : 0);/;
+    s/(from "herdr";)$/$1\nimport { nextCommand } from "herdr";/;
+    s/^(\s*)(this\.edges = \{ left: \[\], right: \[\] \};\n)/$1$2$1cx.spawn(async (cx) => { for (;;) if ((await nextCommand()) === "artifacts") this.toggleArtifacts(cx); });\n/ if !$cmd && /^    this\.edges = \{ left: \[\]/ && ++$cmd;
+    s/^(  choosePanel\(space, value, cx\) \{\n)/  toggleArtifacts(cx) {\n    const root = layout();\n    this.choosePanel(spaces().find(s => s.active), shownPanel(findNode(root, "panel"), findNode(root, "panel-body")) === "artifacts" ? null : "artifacts", cx);\n  }\n\n$1/;
+    s/^(\s*)const enabled = (shared\("workspace\.panels"\) \?\? \["files", "changes"\]);\n/$1const preview = findNode(root, "preview-panel"), artifacts = findNode(root, "artifacts");\n$1const enabled = [...($2), ...(artifacts ? ["artifacts"] : [])];\n/;
+    s/(\? 86 : 0\));/$1 + (artifacts ? 92 : 0) + (preview ? 88 : 0);/;
+    s/(panel === "changes"\)\.length \* 32);/$1 + (artifacts ? 32 : 0) + (preview ? 32 : 0);/;
     s/const on = (panel && .* === id);/const on = id === "preview" ? !preview.hidden : $1;/;
     s/=> (this\.choosePanel\(space, on \? null : id, cx\))\)/=> id === "preview" ? run("layout.toggle", { id: "preview-panel" }) : $1)/;
-    s/^(\s*)(\.when\(panelIcons && enabled\.includes\("changes"\).*\n)/$1$2$1.when(panelIcons && Boolean(preview), el => el.child(panelButton("preview", "Preview", "mods\/preview-tabs\/preview.svg")))\n/' "$stage/sheet-tabs-preview/main.js"
-[ "$(grep -cE 'const preview = |\(preview \? |=== "preview" \?|panelButton\("preview"' "$stage/sheet-tabs-preview/main.js")" = 6 ] || echo "warning: Herdr's tab bar changed: the Preview button is not (fully) patched in" >&2
+    s/^(\s*)(\.when\(panelIcons && enabled\.includes\("changes"\).*\n)/$1$2$1.when(panelIcons && Boolean(artifacts), el => el.child(panelButton("artifacts", "Artifacts", "mods\/artifacts\/artifact.svg")))\n$1.when(panelIcons && Boolean(preview), el => el.child(panelButton("preview", "Preview", "mods\/preview-tabs\/preview.svg")))\n/' "$stage/sheet-tabs-preview/main.js"
+[ "$(grep -cE 'const preview = |\(preview \? |=== "preview" \?|panelButton\("(preview|artifacts)"|\["artifacts"\]|import \{ nextCommand|=== "artifacts"' "$stage/sheet-tabs-preview/main.js")" = 11 ] || echo "warning: Herdr's tab bar changed: the Artifacts and Preview buttons are not (fully) patched in" >&2
 if [ -f "$app/mods/preview/main.js" ]; then
     perl -pi -e '
         s/right: padH \+ \(files/right: padH + (findNode(root, "sheet-right-margin")?.size?.px ?? 0) + (files/;

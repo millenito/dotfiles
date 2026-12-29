@@ -117,6 +117,7 @@
     "ctrl-k": "tui-keys.up",
     "ctrl-l": "tui-keys.right",
     "cmd-i": "chat-follow.toggle",
-    "cmd-;": "chat.side"
+    "cmd-;": "chat.side",
+    "cmd-shift-a": "sheet-tabs-preview.artifacts"
   }
 }

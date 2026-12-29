@@ -459,6 +459,13 @@
                           "content": {
                             "mod": "chat-preview"
                           }
+                        },
+                        {
+                          "id": "artifacts",
+                          "type": "block",
+                          "content": {
+                            "mod": "artifacts"
+                          }
                         }
                       ],
                       "active": "files"
