@@ -14,6 +14,8 @@ if empty(glob('~/.config/nvim/autoload/plug.vim'))
 else
 
 let g:pluginsDir = '~/.config/nvim/vim-plug-pluggins'
+" polygot disable markdown syntax (already have markdown plugin), harus sebelum polyglot di-load
+let g:polyglot_disabled = ['markdown']
 call plug#begin(pluginsDir)
 
 " File Explorer
@@ -49,7 +51,7 @@ Plug 'noahfrederick/vim-composer'     "|
 Plug 'noahfrederick/vim-laravel'
 
 " Markdown & Note taking
-Plug 'iamcco/markdown-preview.nvim', { 'do': 'cd app & yarn install', 'on': 'MarkdownPreview', 'for': 'markdown' }  " Preview file markdown secara real-time
+Plug 'iamcco/markdown-preview.nvim', { 'do': 'cd app && yarn install', 'on': 'MarkdownPreview', 'for': 'markdown' }  " Preview file markdown secara real-time
 Plug 'godlygeek/tabular', { 'on': ['Tab','Tabular','Tabularize'] }                         " Untuk mensejajarkan apapun (berguna untuk pembuatan dan format table di markdown)
 Plug 'plasticboy/vim-markdown', { 'for': 'markdown' }                                      " Tambahan syntax dan fitur-fitur untuk file markdown
 Plug 'lvht/tagbar-markdown', { 'for': 'markdown' }                                         " tambahan fitur plugin tagbar untuk menampilkan header pada file markdown
@@ -326,8 +328,8 @@ nnoremap <silent> <cr> :set paste<CR>m`o<Esc>``:set nopaste<CR>
 nnoremap <silent> <bs> :set paste<CR>m`O<Esc>``:set nopaste<CR>
 
 " Fix for using <cr> key (Enter) in quickfix window because of previous mapping
-autocmd CmdwinEnter * nnoremap <CR> <CR>
-autocmd BufReadPost quickfix nnoremap <CR> <CR>
+autocmd CmdwinEnter * nnoremap <buffer> <CR> <CR>
+autocmd BufReadPost quickfix nnoremap <buffer> <CR> <CR>
 
 " Delete new line above/below cursor
 nnoremap <silent> ]d m`:silent +g/\m^\s*$/d<CR>``:noh<CR>
@@ -404,7 +406,7 @@ noremap <silent> <C-t> :tabnew<cr>
 
 " leader+a pindah ke recent tab (tab terakhir) pada normal mode & visual mode
 au TabLeave * let g:lasttab = tabpagenr()
-noremap <silent> <leader>a :exe "tabn ".g:lasttab<cr>
+noremap <silent> <leader>a :exe "tabn ".get(g:, 'lasttab', 1)<cr>
 
 " # Buffers
 noremap <silent> 'n :call NerdTreeSync(":bn")<cr>
@@ -541,7 +543,7 @@ endfunction
 " Saat write pada file markdown hapus cache pdf dari zaread agar nanti bisa dibuat baru | buka file dengan zathura
 au BufWritePost $NOTES/**.md call ConvertHTMLPandoc()
 " au BufWritePost *.md call ConvertPDFPandoc()
-au Filetype markdown noremap <leader>z :call PreviewMdPDF()<cr><cr>
+au Filetype markdown noremap <buffer> <leader>z :call PreviewMdPDF()<cr><cr>
 
 augroup mdSettings
 	autocmd!
@@ -550,30 +552,31 @@ augroup mdSettings
     au Filetype markdown setlocal conceallevel=0 wrap linebreak " writing mode setup
 
 	" gerak atas/bawah pada satu kalimat yang sudah di wrap
-	au Filetype markdown noremap j gj
-	au Filetype markdown noremap k gk
+	au Filetype markdown noremap <buffer> j gj
+	au Filetype markdown noremap <buffer> k gk
 
 	" Loncat ke yang ada tanda <++>
-    au Filetype markdown inoremap ,, <Esc>/<++><Enter>"_c4l
-    au Filetype markdown vnoremap ,, <Esc>/<++><Enter>"_c4l
-    au Filetype markdown map ,, <Esc>/<++><Enter>"_c4l
+    au Filetype markdown inoremap <buffer> ,, <Esc>/<++><Enter>"_c4l
+    au Filetype markdown vnoremap <buffer> ,, <Esc>/<++><Enter>"_c4l
+    au Filetype markdown map <buffer> ,, <Esc>/<++><Enter>"_c4l
 
 	" Markdown maps
-	au Filetype markdown inoremap ,b **** <++><Esc>F*hi
-	au Filetype markdown nnoremap ,b bi**<Esc>ea**<Esc>
-	au Filetype markdown inoremap ,s ~~~~ <++><Esc>F~hi
-	au Filetype markdown nnoremap ,s bi~~<Esc>ea~~<Esc>
-	au Filetype markdown inoremap ,c `` <++><Esc>F`ha
-	au Filetype markdown nnoremap ,c bi`<Esc>ea`<Esc>
-	au Filetype markdown inoremap ,i ** <++><Esc>F*ha
-	au Filetype markdown nnoremap ,i bi*<Esc>ea*<Esc>
-	au Filetype markdown inoremap ,e ****** <++><Esc>F*2hi
-	au Filetype markdown nnoremap ,e bi***<Esc>ea***<Esc>
-	au Filetype markdown inoremap ,m <mark></mark> <++><Esc>F/hi
-	au Filetype markdown nnoremap ,m bi<mark><Esc>ea</mark><Esc>
+	au Filetype markdown inoremap <buffer> ,b **** <++><Esc>F*hi
+	au Filetype markdown nnoremap <buffer> ,b bi**<Esc>ea**<Esc>
+	au Filetype markdown inoremap <buffer> ,s ~~~~ <++><Esc>F~hi
+	au Filetype markdown nnoremap <buffer> ,s bi~~<Esc>ea~~<Esc>
+	au Filetype markdown inoremap <buffer> ,c `` <++><Esc>F`ha
+	au Filetype markdown nnoremap <buffer> ,c bi`<Esc>ea`<Esc>
+	au Filetype markdown inoremap <buffer> ,i ** <++><Esc>F*ha
+	au Filetype markdown nnoremap <buffer> ,i bi*<Esc>ea*<Esc>
+	au Filetype markdown inoremap <buffer> ,e ****** <++><Esc>F*2hi
+	au Filetype markdown nnoremap <buffer> ,e bi***<Esc>ea***<Esc>
+	au Filetype markdown inoremap <buffer> ,m <mark></mark> <++><Esc>F/hi
+	au Filetype markdown nnoremap <buffer> ,m bi<mark><Esc>ea</mark><Esc>
 augroup END
 
 augroup latexSettings
+    autocmd!
     au BufRead,BufNewFile *.tex set filetype=tex " Prevent plaintex filetype
     au Filetype tex setlocal wrap linebreak " writing mode setup
 
@@ -581,7 +584,7 @@ augroup latexSettings
     autocmd VimLeave *.tex !$SCRIPTS/latexclear.sh %
 
     " Preview converted pdf Latex files (*.tex) using zathura
-    au Filetype tex noremap <leader>p :call PreviewLatexPDF()<cr><cr>
+    au Filetype tex noremap <buffer> <leader>p :call PreviewLatexPDF()<cr><cr>
 
     function! PreviewLatexPDF()
         let filedir = expand('%:p:h')
@@ -601,22 +604,24 @@ augroup latexSettings
 augroup END
 
 augroup dartSettings
+    autocmd!
     au BufRead,BufEnter dart.snippets setlocal tabstop=2 shiftwidth=2
     au Filetype dart setlocal tabstop=2 shiftwidth=2
     au BufEnter,BufRead,VimEnter *.dart call Flutter_coc()
 
     function! Flutter_coc()
         if exists(':CocCommand')
-            nnoremap <C-s> :update<cr>:CocCommand flutter.dev.hotReload<cr>
-            xnoremap <C-s> <esc>:update<cr>:CocCommand flutter.dev.hotReload<cr>
-            inoremap <C-s> <esc>:update<cr>:CocCommand flutter.dev.hotReload<cr>
-            nnoremap <leader>R :CocCommand flutter.dev.hotRestart<cr>
-            noremap <leader>f :CocList --input=flutter commands<cr>
+            nnoremap <buffer> <C-s> :update<cr>:CocCommand flutter.dev.hotReload<cr>
+            xnoremap <buffer> <C-s> <esc>:update<cr>:CocCommand flutter.dev.hotReload<cr>
+            inoremap <buffer> <C-s> <esc>:update<cr>:CocCommand flutter.dev.hotReload<cr>
+            nnoremap <buffer> <leader>R :CocCommand flutter.dev.hotRestart<cr>
+            noremap <buffer> <leader>f :CocList --input=flutter commands<cr>
         endif
     endfunction
 augroup end
 
 augroup tomlSettings
+    autocmd!
     au BufRead,BufEnter toml.snippets setlocal tabstop=2 shiftwidth=2
     au Filetype toml setlocal tabstop=2 shiftwidth=2
 augroup end
@@ -726,7 +731,7 @@ endfunction
 " Hilangkan nama branch saat window mengecil
 function! LightlineGitBranch()
   let symbol = ' '
-  let branch = fugitive#head() !=# '' ? symbol . fugitive#head() : ''
+  let branch = FugitiveHead() !=# '' ? symbol . FugitiveHead() : ''
   return winwidth(0) > 107 ? branch : ''
 endfunction
 
@@ -883,7 +888,7 @@ let g:nerdtree_tabs_startup_cd = 1
 let NERDTreeMinimalUI = 1
 let NERDTreeChDirMode = 2
 
-let g:NERDTreeIndicatorMapCustom = {
+let g:NERDTreeGitStatusIndicatorMapCustom = {
     \ "Modified"  : "",
     \ "Staged"    : "",
     \ "Untracked" : "",
@@ -1074,15 +1079,12 @@ let g:tagbar_autoshowtag = 1
 au Filetype markdown let g:tagbar_left = 1
 au Filetype markdown let g:tagbar_sort = 0
 
-" polygot disable markdown syntax (already have markdown plugin)
-let g:polyglot_disabled = ['markdown']
-
 " markdown live preview set browser & disable auto start when opening/close when leaving
 " let g:mkdp_browser = 'min'
-let g:mkdp_browser = 'qutebrowser'
+let g:mkdp_browser = executable('qutebrowser') ? 'qutebrowser' : ''
 let g:mkdp_auto_start = 0
 let g:mkdp_auto_close = 0
-au Filetype markdown noremap <leader>p :MarkdownPreview<cr>
+au Filetype markdown noremap <buffer> <leader>p :MarkdownPreview<cr>
 
 " Goyo & Limelight
 noremap <silent> <A-g> :Goyo<cr>
@@ -1142,6 +1144,9 @@ function! Load_Coc()
         "                 \: "\<C-g>u\<CR>\<c-r>=coc#on_enter()\<CR>"
         " endif
         inoremap <silent><expr> <c-space> coc#refresh()
+        " popup coc bukan pum bawaan vim, jadi pumvisible() selalu 0
+        inoremap <silent><expr> <C-j> coc#pum#visible() ? coc#pum#next(1) : pumvisible() ? "\<C-n>" : "\<Down>"
+        inoremap <silent><expr> <C-k> coc#pum#visible() ? coc#pum#prev(1) : pumvisible() ? "\<C-p>" : "\<Up>"
 
         " loncat diagnostic coc
         noremap <silent> [c <Plug>(coc-diagnostic-prev)
@@ -1249,7 +1254,7 @@ autocmd FileType gitmessengerpopup call Setup_git_messenger_popup()
 
 " Bookmark buat plugin vim-startify
 let g:startify_bookmarks = [ {'v': '$DOTFILES/.config/nvim/init.vim'},
-            \ {'c': '/Users/lordmaxiemilenito/Library/Application Support/Claude/claude_desktop_config.json'},
+            \ {'c': '~/Library/Application Support/Claude/claude_desktop_config.json'},
 			   \ {'x': '$DOTFILES/.Xresources'},
 			   \ {'i': '$DOTFILES/.i3/config'},
 			   \ {'n': '$NOTES/index.md'},
@@ -1329,19 +1334,19 @@ augroup sw_maps
 
     " nnoremap <leader>dn :SWSqlBufferConnect .sql <Left><Left><Left><Left><Left>
     nnoremap <leader>dn :call Database_New()<cr>
-    au Filetype sql nnoremap <Leader>ds :SWSqlBufferShareConnection 
+    au Filetype sql nnoremap <buffer> <Leader>ds :SWSqlBufferShareConnection 
 
     " Clear Output buffer
-    au Filetype sql nnoremap <Leader>dw :SWSqlWipeoutResultsSets<cr> :echo output window cleared!<cr>
+    au Filetype sql nnoremap <buffer> <Leader>dw :SWSqlWipeoutResultsSets<cr> :echo output window cleared!<cr>
 
     " Find Object
-    au Filetype sql nnoremap <Leader>df :SWSearchObject 
-    au Filetype sql nnoremap <Leader>daf :SWSearchObjectAdvanced<cr>
-    au Filetype sql nnoremap <F4> :SWSqlObjectInfo<cr>
-    au Filetype sql nnoremap <Leader><F4> :SWSqlObjectSource<cr>
+    au Filetype sql nnoremap <buffer> <Leader>df :SWSearchObject 
+    au Filetype sql nnoremap <buffer> <Leader>daf :SWSearchObjectAdvanced<cr>
+    au Filetype sql nnoremap <buffer> <F4> :SWSqlObjectInfo<cr>
+    au Filetype sql nnoremap <buffer> <Leader><F4> :SWSqlObjectSource<cr>
 
     " Echo out current connection
-    au Filetype sql nnoremap <Leader><F1> :echo(sw#server#get_buffer_url(bufname('%')))<cr> 
+    au Filetype sql nnoremap <buffer> <Leader><F1> :echo(sw#server#get_buffer_url(bufname('%')))<cr> 
 
     " Open database connection on newtab with connections list
     function! Database_New()
