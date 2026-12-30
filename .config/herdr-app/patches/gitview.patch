@@ -1,6 +1,6 @@
 diff -ruN a/gitview/chrome.js b/gitview/chrome.js
 --- a/gitview/chrome.js	2026-12-30 10:26:09
-+++ b/gitview/chrome.js	2026-12-30 11:30:11
++++ b/gitview/chrome.js	2026-12-30 17:02:18
 @@ -5,6 +5,7 @@
  
  import { div, svg } from "gpui-kit";
@@ -100,7 +100,7 @@ diff -ruN a/gitview/chrome.js b/gitview/chrome.js
          : h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(shown.map((c) => keyChip(t, c))),
 diff -ruN a/gitview/filelist.js b/gitview/filelist.js
 --- a/gitview/filelist.js	2026-12-30 10:26:09
-+++ b/gitview/filelist.js	2026-12-30 11:30:11
++++ b/gitview/filelist.js	2026-12-30 17:02:18
 @@ -3,6 +3,7 @@
  // on which machine, and for a commit which one: it was loaded with the
  // status, so an op always goes to the repo the rows came from.
@@ -168,7 +168,7 @@ diff -ruN a/gitview/filelist.js b/gitview/filelist.js
      return next ? this.findFile(next.file.path, next.section.id) : null;
 diff -ruN a/gitview/history.js b/gitview/history.js
 --- a/gitview/history.js	2026-12-30 10:26:09
-+++ b/gitview/history.js	2026-12-30 11:30:11
++++ b/gitview/history.js	2026-12-30 17:02:18
 @@ -1,15 +1,22 @@
  // The history view: its commits (from `json log`), the selection, the
 -// "branch only" filter, and how a commit row draws: the subject over
@@ -307,19 +307,19 @@ diff -ruN a/gitview/history.js b/gitview/history.js
      );
 diff -ruN a/gitview/icons/split.svg b/gitview/icons/split.svg
 --- a/gitview/icons/split.svg	2026-12-30 10:26:09
-+++ b/gitview/icons/split.svg	2026-12-30 11:30:11
++++ b/gitview/icons/split.svg	2026-12-30 17:02:18
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>
 \ No newline at end of file
 diff -ruN a/gitview/icons/unified.svg b/gitview/icons/unified.svg
 --- a/gitview/icons/unified.svg	2026-12-30 10:26:09
-+++ b/gitview/icons/unified.svg	2026-12-30 11:30:11
++++ b/gitview/icons/unified.svg	2026-12-30 17:02:18
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/></svg>
 \ No newline at end of file
 diff -ruN a/gitview/keymap.js b/gitview/keymap.js
 --- a/gitview/keymap.js	2026-12-30 10:26:09
-+++ b/gitview/keymap.js	2026-12-30 11:30:11
++++ b/gitview/keymap.js	2026-12-30 17:02:18
 @@ -11,7 +11,7 @@
  // the chip and the card's line when it doesn't apply now; `label` may be
  // `label(v)` (Enter's says the editor it starts).
@@ -348,7 +348,7 @@ diff -ruN a/gitview/keymap.js b/gitview/keymap.js
  // The keys card (mod gitview-keys, a dialog): opens it, or closes it when
 diff -ruN a/gitview/keys.js b/gitview/keys.js
 --- a/gitview/keys.js	2026-12-30 10:26:09
-+++ b/gitview/keys.js	2026-12-30 11:30:11
++++ b/gitview/keys.js	2026-12-30 17:02:18
 @@ -6,7 +6,7 @@
  
  import { keyEvent, keyName } from "./modkit.js";
@@ -391,7 +391,7 @@ diff -ruN a/gitview/keys.js b/gitview/keys.js
    else if (what === "commit") {
 diff -ruN a/gitview/main.js b/gitview/main.js
 --- a/gitview/main.js	2026-12-30 10:26:09
-+++ b/gitview/main.js	2026-12-30 11:30:11
++++ b/gitview/main.js	2026-12-30 17:02:18
 @@ -8,7 +8,7 @@
  // only through shared state (shared.js).
  //
@@ -418,7 +418,16 @@ diff -ruN a/gitview/main.js b/gitview/main.js
      this.place = listPlacement(props()); // props(): read here only (placement.js)
      this.follow = this.place.follow(); // the panel follows the tab (placement.js)
      // The shown tab's gitview (tabs.js); the panel keeps one per tab it's
-@@ -378,7 +379,8 @@
+@@ -91,6 +92,8 @@
+       this.notice(cx);
+       cx.notify();
+     });
++    // Nothing tells a mod it lost the keyboard: the ring goes when it has.
++    cx.timer.every(150, (cx) => { if (this.drawnFocus && !this.arrival && !this.handle.is_focused() && !this.typing) cx.notify(); });
+     if (this.cur.at) this.refresh(cx);
+     // Polls, while it's on screen: a remote repo every 4 s while the person
+     // works in gitview (the list or the tab's diff pane has the keys), else
+@@ -378,7 +381,8 @@
        if (rec) {
          // Ours (gitview handed the file over): closed now, its diff shown
          // again when the panel is (followHandoff: nvim's pane is gone).
@@ -428,7 +437,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
          if (!rec.editor) this.closeNvimOf(tab, cx); // gitview's editor: closeEditor below
        }
        const ed = liveEditor(tab);
-@@ -546,11 +548,12 @@
+@@ -546,11 +550,12 @@
      // The list it kept while hidden: its file at once (the refresh corrects
      // it if it moved meanwhile: followSelection).
      const known = same && this.list()?.shownFile();
@@ -443,7 +452,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
        cx.notify();
      });
    }
-@@ -678,9 +681,11 @@
+@@ -678,9 +683,11 @@
      if (!tab || !work || !MODES[this.mode].actsOnWork) return;
      const view = liveView(viewIn(tab));
      if (!view || view.commit || view.root !== work.where.root || view.on !== work.where.on) return;
@@ -457,7 +466,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
        // Its rev moved (an agent wrote to it, it was staged in part): the
        // pane reloads it, and its header follows the counts.
        const now = work.viewFor(there);
-@@ -777,13 +782,44 @@
+@@ -777,13 +784,44 @@
    }
  
    move(delta, cx) {
@@ -504,7 +513,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
    // Keep list item i in view (the list starts with 6 px of padding).
    reveal(i, how) {
      if (i >= 0) this.scroll.reveal(i + 1, how);
-@@ -980,6 +1016,12 @@
+@@ -980,6 +1018,12 @@
      else if (!sameFile(view, this.work.viewFor(row))) this.select(row, cx, { open: false, browse: false });
    }
  
@@ -517,7 +526,16 @@ diff -ruN a/gitview/main.js b/gitview/main.js
    // ---- notes ----------------------------------------------------------------
  
    notesKey() {
-@@ -1096,12 +1138,13 @@
+@@ -1080,7 +1124,7 @@
+   draw(cx) {
+     if (this.stale()) this.kick();
+     const t = theme();
+-    const focused = this.showsFocus();
++    const focused = this.drawnFocus = this.showsFocus();
+     const notes = this.notes();
+     const mode = MODES[this.mode];
+     this.tr.drew(() => this.traceFields());
+@@ -1096,12 +1140,13 @@
        })
        .on_key_down((e, cx) => {
          const mark = this.flash.mark();
@@ -534,7 +552,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
          cx.notify();
 diff -ruN a/gitview/modes.js b/gitview/modes.js
 --- a/gitview/modes.js	2026-12-30 10:26:09
-+++ b/gitview/modes.js	2026-12-30 11:30:11
++++ b/gitview/modes.js	2026-12-30 17:02:18
 @@ -8,9 +8,11 @@
  //   log: the history · notes: the review notes
  
@@ -704,7 +722,7 @@ diff -ruN a/gitview/modes.js b/gitview/modes.js
    notes: {
 diff -ruN a/gitview/notesview.js b/gitview/notesview.js
 --- a/gitview/notesview.js	2026-12-30 10:26:09
-+++ b/gitview/notesview.js	2026-12-30 11:30:11
++++ b/gitview/notesview.js	2026-12-30 17:02:18
 @@ -3,6 +3,7 @@
  
  import { div } from "gpui-kit";
@@ -724,7 +742,7 @@ diff -ruN a/gitview/notesview.js b/gitview/notesview.js
      .when(tools, (e) => e.child(iconButton(t, `note-del-${n.id}`, "x", "Delete note (d)", (cx) => ctx.onDelete(n, cx))));
 diff -ruN a/gitview/search.js b/gitview/search.js
 --- a/gitview/search.js	2026-12-30 10:26:09
-+++ b/gitview/search.js	2026-12-30 11:30:11
++++ b/gitview/search.js	2026-12-30 17:02:18
 @@ -0,0 +1,56 @@
 +// The search (`/`) of the list's views: the history's commits and the
 +// changed files. What's searched (`s`: History, FileList) holds `query` and
@@ -784,7 +802,7 @@ diff -ruN a/gitview/search.js b/gitview/search.js
 +}
 diff -ruN a/gitview/shared.js b/gitview/shared.js
 --- a/gitview/shared.js	2026-12-30 10:26:09
-+++ b/gitview/shared.js	2026-12-30 11:30:11
++++ b/gitview/shared.js	2026-12-30 17:02:18
 @@ -156,6 +156,9 @@
  
  export const vimOn = () => shared("gitview.vim") === true;

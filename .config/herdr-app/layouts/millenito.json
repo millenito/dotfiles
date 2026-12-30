@@ -346,7 +346,7 @@
                             "width": 1,
                             "color": "accent"
                           },
-                          "focus_lone": false,
+                          "focus_lone": true,
                           "veil": 0.15000000596046448,
                           "gap": 1,
                           "lone": true,
