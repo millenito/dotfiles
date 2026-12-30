@@ -1,0 +1,402 @@
+diff -ruN a/herdr-nvim/follow.lua b/herdr-nvim/follow.lua
+--- a/herdr-nvim/follow.lua	1970-01-01 07:00:00
++++ b/herdr-nvim/follow.lua	2026-12-30 11:01:43
+@@ -0,0 +1,72 @@
++-- Local patch: a file shown while the tree's selection moves (tree-view.js
++-- `follow file`). Its text goes in one scratch buffer, with syntax colours but
++-- no filetype, so no language server or plugin starts and no buffer is left
++-- behind. The keyboard coming to nvim opens the file itself, on the same line.
++local MAX_LINES, MAX_BYTES = 2000, 2 * 1024 * 1024
++
++local function text(file)
++  for _, b in ipairs(vim.api.nvim_list_bufs()) do
++    if vim.api.nvim_buf_is_loaded(b) and vim.bo[b].buftype == "" and vim.api.nvim_buf_get_name(b) == file then
++      return vim.api.nvim_buf_get_lines(b, 0, MAX_LINES, false) -- unsaved edits too
++    end
++  end
++  local stat = vim.uv.fs_stat(file)
++  if not stat or stat.type ~= "file" then return nil end
++  local f = io.open(file, "rb")
++  if not f then return nil end
++  local head = f:read(8192) or ""
++  f:close()
++  if head:find("\0", 1, true) then return { "(binary file)" } end
++  if stat.size > MAX_BYTES then return { "(large file: open it to see it)" } end
++  return vim.fn.readfile(file, "", MAX_LINES)
++end
++
++-- The window to show it in: the current one, unless it is a popup or a plugin's.
++local function window()
++  local function fits(w)
++    local b = vim.api.nvim_win_get_buf(w)
++    return vim.api.nvim_win_get_config(w).relative == "" and (vim.bo[b].buftype == "" or vim.b[b].herdr_follow)
++  end
++  local now = vim.api.nvim_get_current_win()
++  if fits(now) then return now end
++  for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
++    if fits(w) then return w end
++  end
++  -- A start screen alone in the tab.
++  if #vim.api.nvim_tabpage_list_wins(0) == 1 and vim.bo.buftype == "nofile" then return now end
++end
++
++return function(file)
++  local win, lines = window(), text(file)
++  if not win or not lines or vim.fn.mode():sub(1, 1) ~= "n" then return 0 end
++  local shown = vim.api.nvim_win_get_buf(win)
++  if vim.api.nvim_buf_get_name(shown) == file or vim.b[shown].herdr_follow == file then return 1 end
++  local buf = vim.api.nvim_create_buf(false, true)
++  vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.tbl_map(function(l) return (l:gsub("\n", " ")) end, lines))
++  vim.b[buf].herdr_follow = file
++  vim.bo[buf].bufhidden = "wipe"
++  vim.bo[buf].modifiable = false
++  pcall(vim.api.nvim_buf_set_name, buf, "preview://" .. file)
++  local ignore = vim.o.eventignore
++  vim.o.eventignore = "all"
++  local ok = pcall(vim.api.nvim_win_set_buf, win, buf)
++  vim.o.eventignore = ignore
++  if not ok then
++    pcall(vim.api.nvim_buf_delete, buf, { force = true })
++    return 0
++  end
++  vim.bo[buf].syntax = vim.filetype.match({ filename = file, buf = buf }) or ""
++  vim.api.nvim_create_autocmd("FocusGained", {
++    buffer = buf,
++    callback = vim.schedule_wrap(function()
++      -- cmd-j's show passes the keyboard through here (sync.js togglePane).
++      if vim.uv.now() < (vim.g.herdr_follow_hold or 0) then return end
++      if vim.api.nvim_get_current_buf() ~= buf then return end
++      local at = vim.api.nvim_win_get_cursor(0)
++      vim.cmd("keepalt edit " .. vim.fn.fnameescape(file))
++      pcall(vim.api.nvim_win_set_cursor, 0, at)
++    end),
++  })
++  vim.cmd("redraw")
++  return 1
++end
+diff -ruN a/herdr-nvim/jsconfig.json b/herdr-nvim/jsconfig.json
+--- a/herdr-nvim/jsconfig.json	1970-01-01 07:00:00
++++ b/herdr-nvim/jsconfig.json	2026-12-30 10:36:15
+@@ -0,0 +1,32 @@
++{
++  "// why": [
++    "Written once by gpui-shell, then yours: an existing jsconfig.json or",
++    "tsconfig.json is never replaced, and this file is not rewritten.",
++    "",
++    "`moduleResolution` is how a bare specifier is answered. Left to be",
++    "inferred it can still land on the resolution that never looks in",
++    "node_modules, and a Git dependency the runtime resolves fine is",
++    "underlined as a module the editor cannot find.",
++    "",
++    "`lib` decides which globals exist. The default hands a script the",
++    "browser's — a `console`, a `localStorage`, a `Window` this runtime does",
++    "not have — and their declarations collide with the ones gpui-kit.d.ts makes,",
++    "so the file describing the API is itself reported as the error.",
++    "",
++    "`strictNullChecks` is off, and this one is the runtime's shape rather than",
++    "a preference. A view assigns its state in `init`, which TypeScript cannot",
++    "see as definite assignment the way it sees a constructor, so every field",
++    "would read as possibly-undefined and every use would want a `?.` that",
++    "means nothing at run time. Turning it on would buy noise, not safety."
++  ],
++  "compilerOptions": {
++    "target": "ES2022",
++    "module": "ES2022",
++    "moduleResolution": "bundler",
++    "lib": ["ES2022"],
++    "checkJs": true,
++    "strict": true,
++    "strictNullChecks": false,
++    "noEmit": true
++  }
++}
+diff -ruN a/herdr-nvim/ops.js b/herdr-nvim/ops.js
+--- a/herdr-nvim/ops.js	2026-12-30 10:36:14
++++ b/herdr-nvim/ops.js	2026-12-30 10:57:51
+@@ -89,6 +89,14 @@
+   return (await appConfig()).tree;
+ }
+ 
++// Local patch: asks a tab's running nvim an expression (its socket is named
++// after the tab). Null: no nvim, or a prompt waits in it.
++export async function askNvim({ space, tab }, expr) {
++  const r = await exec("sh", ["-c", 'exec nvim --server "${TMPDIR:-/tmp}/herdr-nvim/app/$1.sock" --remote-expr "$2"', "sh",
++    `${space.slice(0, 12)}_${tab.slice(0, 12)}`, expr], { timeout: 1000 }).catch(() => null);
++  return r?.code === 0 ? r.stdout.trim() : null;
++}
++
+ // The system's opener for each platform. The mods run no other program but
+ // herdr-nvim and git (js-checks holds them to it).
+ const OPENERS = { windows: "explorer.exe", linux: "xdg-open", macos: "open" };
+diff -ruN a/herdr-nvim/sync-rule.js b/herdr-nvim/sync-rule.js
+--- a/herdr-nvim/sync-rule.js	2026-12-30 10:36:14
++++ b/herdr-nvim/sync-rule.js	2026-12-30 10:36:14
+@@ -11,7 +11,8 @@
+ export function wanted(cur, prev, { native, local, kept, hidByTreeKey }) {
+   const followTab = (kept) => {
+     if (native && cur.nvim && !cur.files && !cur.other && !kept) return "show";
+-    if (cur.files && (!cur.nvim || !native || kept)) return "hide";
++    // Local patch: the tree shows without nvim, which only a chosen file opens.
++    if (cur.files && (!native || kept)) return "hide";
+     return null;
+   };
+   // The panel opened: Files or cmd-e (a tab switch never shows it, and our
+@@ -19,7 +20,7 @@
+   // (the controller was busy, or both came within a frame).
+   // With `tree = "nvim"` there is no Files button: a panel shown some other
+   // way (the tab bar's memory of a space) is only hidden.
+-  if (prev && !prev.files && cur.files) return native ? { kept: false, nvim: local } : { panel: "hide" };
++  if (prev && !prev.files && cur.files) return native ? { kept: false, keys: local && prev.tab === cur.tab } : { panel: "hide" };
+   if (!prev || prev.tab !== cur.tab) return { panel: followTab(kept) };
+   if (prev.files !== cur.files) {
+     if (hidByTreeKey) return { kept: true };
+diff -ruN a/herdr-nvim/sync.js b/herdr-nvim/sync.js
+--- a/herdr-nvim/sync.js	2026-12-30 10:36:14
++++ b/herdr-nvim/sync.js	2026-12-30 10:57:51
+@@ -7,8 +7,9 @@
+ // - the shown tab changed (a tab or space switch, or the first look): the
+ //   panel follows the tab, open where the tab has its nvim pane, closed where
+ //   it has none. nvim panes are per tab, the panel is per window.
+-// - the panel opened or closed on the same tab (Files button, cmd-e): the
+-//   tab's nvim pane follows the panel. An opening counts even when the
++// - (local patch) the panel opened: only the tree, with the keyboard; nvim
++//   opens when a file is chosen in it (`l`, enter, a click). Closed: the
++//   tab's nvim closes with it. A tab without nvim keeps the tree. An opening counts even when the
+ //   look sees it only after a tab switch (the switch itself never opens it). Switching the panel to Changes leaves
+ //   nvim open (Changes opens files in it).
+ // - the tab's nvim pane appeared or went (picker, `open`, gitview, `:q`): the
+@@ -41,7 +42,7 @@
+ 
+ import { focused, layout, nextCommand, notify, panes, run, setShared, shared, spaces, terminals } from "herdr";
+ import { nvim, place } from "./lib.js";
+-import { appConfig, treeMode } from "./ops.js";
++import { appConfig, askNvim, treeMode } from "./ops.js";
+ import { pick } from "./pick.js";
+ import { welcome } from "./card.js";
+ import { wanted } from "./sync-rule.js";
+@@ -89,6 +90,7 @@
+         else if (verb === "swap") await this.startSwap(tab, decodeURIComponent(command.split(":").slice(2).join(":")), cx);
+         else if (verb === "reveal") await this.reveal(cx);
+         else if (verb === "toggle") await this.toggleTree(cx);
++        else if (verb === "pane") await this.togglePane(cx);
+         else if (verb === "files") this.filesNvimOnly(cx);
+         else if (verb === "uninstall") { this.leaving = true; filesButton(true); }
+         else if (verb === "welcome") await welcome({ again: true });
+@@ -195,8 +197,43 @@
+     if (want.panel === "show") { this.panelTo(true, () => showFiles(p)); cur.files = true; }
+     if (want.panel === "hide") { this.panelTo(false, () => hidePanel(p)); cur.files = false; }
+     if (want.nvim) this.act(cur, p, cx);
++    if (want.keys) this.treeKeys(cx);
+   }
+ 
++  // Local patch, `herdr-nvim.pane` (cmd-j): the pane beside the shown sidebar
++  // hidden or shown, the keyboard on the sidebar: nvim beside the tree, or
++  // gitview's diff or nvim beside its list (gitview does its own).
++  async togglePane(cx) {
++    const f = focused(), p = panelState(layout());
++    if (!f?.tab || !p || this.busy) return;
++    if (p.other) return run("gitview.pane");
++    if (!p.files) return;
++    const at = place(f), open = this.nvimOf(f.tab);
++    this.busy = true;
++    try {
++      if (!open && parkedNvim(at.tab)) await askNvim(at, "luaeval('(function() vim.g.herdr_follow_hold = vim.uv.now() + 2000 end)()')");
++      const made = await this.toggle(at, open ? "close" : "open", cx);
++      this.prev = { tab: f.tab, files: true, other: false, nvim: open ? false : Boolean(made) };
++      // The new pane takes the keyboard as it shows: after that.
++      if (!open && made) {
++        await this.until(() => nvimPanes(at.tab).some((t) => t === focused()?.terminal), 1500, cx);
++        run("herdr-nvim.follow"); // on the file selected in the tree
++      }
++    } finally {
++      this.busy = false;
++      this.treeKeys(cx);
++      cx.notify();
++    }
++  }
++
++  // The tree takes the keyboard, once it is drawn and hears commands.
++  treeKeys(cx) {
++    cx.spawn(async (cx) => {
++      await cx.sleep(150);
++      run("herdr-nvim.grab");
++    });
++  }
++
+   // Shows (true) or hides the panel, and remembers that until the layout
+   // shows it (`look`).
+   panelTo(files, change) {
+@@ -426,6 +463,13 @@
+       if (!terminal && previewPane(f.tab)) {
+         if (!p.files) this.panelTo(true, () => showFiles(p));
+         this.prev = { tab: f.tab, files: true, other: false, nvim: true };
++        return;
++      }
++      if (!terminal && mode !== "nvim") {
++        // Local patch: the tree alone; a chosen file opens nvim.
++        if (!p.files) this.panelTo(true, () => showFiles(p));
++        this.prev = { tab: f.tab, files: true, other: false, nvim: false };
++        this.treeKeys(cx);
+         return;
+       }
+       if (!terminal) terminal = (await this.toggle(at, "open", cx))?.terminal;
+diff -ruN a/herdr-nvim/tree-keys.js b/herdr-nvim/tree-keys.js
+--- a/herdr-nvim/tree-keys.js	2026-12-30 10:36:14
++++ b/herdr-nvim/tree-keys.js	2026-12-30 11:17:17
+@@ -8,13 +8,15 @@
+ // keystroke (as GPUI names it, or the typed character) → action.
+ 
+ const KEYS = [
+-  { group: "Navigate", label: "j k  ↓ ↑", md: "`j`/`k`, ↓/↑", what: "move", recipe: "move",
++  { group: "Navigate", label: "j k  ↓ ↑", md: "`j`/`k`, ↓/↑", what: "move (an open nvim pane follows)", recipe: "move; nvim's pane, when open, shows the file",
+     on: { j: "down", down: "down", k: "up", up: "up" } },
+   { group: "Navigate", label: "g G", md: "`g`/`G`", what: "first / last", recipe: "first / last row",
+     on: { g: "first", G: "last" } },
+   { group: "Navigate", label: "l  ⏎  →", md: "`l`, ⏎, →", what: "open in nvim, or open a folder",
+     recipe: "open the file in the tab's nvim (it takes the keyboard), or open/close the folder",
+     on: { l: "open", enter: "open", right: "open" } },
++  { group: "Navigate", label: "v", md: "`v`", what: "show / hide the nvim pane (⌘J anywhere)",
++    recipe: "show or hide the tab's nvim pane; the tree keeps the keyboard", on: { v: "pane" } },
+   { group: "Navigate", label: "h  ←", md: "`h`, ←", what: "close the folder",
+     recipe: "close the folder (the open one, else the row's) and stand on it", on: { h: "close", left: "close" } },
+   { group: "Navigate", label: "/", md: "`/`", what: "find a file",
+diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
+--- a/herdr-nvim/tree-view.js	2026-12-30 10:36:14
++++ b/herdr-nvim/tree-view.js	2026-12-30 11:17:17
+@@ -8,10 +8,10 @@
+ 
+ import { div, svg } from "gpui-kit";
+ import { v_flex, h_flex, Scrollbar, VirtualListScrollHandle, v_virtual_list } from "gpui-base";
+-import { focused, home, layout, nextCommand, notify, readTextFile, run, setShared, shared, spaces, theme } from "herdr";
++import { appHome, focused, home, layout, nextCommand, notify, readTextFile, run, setShared, shared, spaces, theme } from "herdr";
+ import { previewKind } from "./preview.js";
+ import { changesIn, nvim } from "./lib.js";
+-import { current, findFiles, fsOp, request, systemOpen, tabOf } from "./ops.js";
++import { askNvim, current, findFiles, fsOp, request, systemOpen, tabOf } from "./ops.js";
+ import { basename, canonical, child, dirname, inside, join, key, relative, same, tilde } from "./path.js";
+ import { openDialog } from "./dialog.js";
+ import { openKeyHelp } from "./keys-help.js";
+@@ -30,6 +30,10 @@
+ // `/` finds once typing pauses this long, one search at a time.
+ const FIND_PAUSE_MS = 120;
+ 
++// Local patch: nvim's pane, when open, shows the selected file once the
++// selection rests this long (`followFile`).
++const FOLLOW_PAUSE_MS = 60;
++
+ // The focused tab. Its folder is its nvim's (`app-current`'s `tab_root`).
+ function place() {
+   const f = focused();
+@@ -70,6 +74,7 @@
+           // before the tree knows nvim's file, picks it (else the first row).
+           // With nvim's file outside the root no row is selected: the
+           // keyboard lands on the first.
++          this.arrived = true;
+           const keep = this.overlayOpen || this.pressing || this.nvimFile !== undefined;
+           this.overlayOpen = this.pressing = false;
+           if (this.selected < 0) this.selected = 0;
+@@ -78,6 +83,19 @@
+           this.readTreeKey();
+           // Not awaited: the loop stays free for the next "focus".
+           if (!keep) cx.spawn(async (cx) => this.revealCurrent(cx));
++        } else if (command === "follow") {
++          // An nvim just started answers after a moment.
++          this.followed = null;
++          cx.spawn(async (cx) => {
++            for (let i = 0; i < 20 && !this.followed; i++) {
++              const row = this.rows()[this.selected];
++              if (!row || row.dir) return;
++              this.followFile(row, cx, true);
++              await cx.sleep(250);
++            }
++          });
++        } else if (command === "grab") {
++          this.grabKeys(cx);
+         } else if (command === "click") {
+           // e2e: a press, as GPUI makes it (a press on a tracked element
+           // focuses it), then the tree's own mouse-down handler.
+@@ -373,6 +391,7 @@
+       await this.model.toggle(row.abs).catch((e) => notify({ title: "Cannot open folder", body: String(e), level: "error" }));
+       return cx.notify();
+     }
++    this.following = null;
+     this.busy = true;
+     cx.notify();
+     // nvim can't show an image: the preview takes nvim's place instead (the
+@@ -462,12 +481,57 @@
+   // press that brings the keyboard here asks the app for it that way.
+   pressed(cx) {
+     const terminal = this.drawnFocused ? null : nvimPanes(this.place?.tab)[0];
+-    if (!terminal) return;
++    if (!terminal) {
++      if (this.drawnFocused) return;
++      this.pressing = true;
++      return this.grabKeys(cx);
++    }
+     this.pressing = true; // the app's "focus" that follows keeps the selection
+     goToTree(terminal);
+     cx.notify();
+   }
+ 
++  // j/k with nvim's pane open: the file shown there, not opened (follow.lua).
++  // One at a time, and only the latest selection; an nvim that doesn't answer
++  // (a prompt waits in it) is given up on after a second.
++  // Not once the keyboard went elsewhere (nvim, say), unless `asked`.
++  followFile(row, cx, asked = false) {
++    this.followAsked = asked;
++    this.following = row && !row.dir && previewKind(row.abs) !== "image" ? row.abs : null;
++    if (this.followBusy || !this.following) return;
++    this.followBusy = true;
++    cx.spawn(async (cx) => {
++      try {
++        for (let file = null; this.following && this.following !== file; ) {
++          do {
++            file = this.following;
++            await cx.sleep(FOLLOW_PAUSE_MS);
++          } while (this.following && this.following !== file);
++          const at = this.place;
++          if (!this.following || !(this.followAsked || this.handle.is_focused()) || !at?.tab || !nvimPanes(at.tab).length) break;
++          const q = (s) => `'${s.replaceAll("'", "''")}'`;
++          const done = await askNvim(at, `luaeval('dofile(_A[1])(_A[2])', [glob(${q(`${appHome()}/mods/herdr-nvim/gen/*/follow.lua`)}, 1, 1)[-1], ${q(file)}])`);
++          this.followed = done === "1" ? file : null;
++        }
++      } finally {
++        this.followBusy = false;
++      }
++    });
++  }
++
++  // The keyboard with no nvim pane to come from: `pane.go` right from the
++  // focused pane, further while another pane is between.
++  grabKeys(cx) {
++    if (!panelState(layout())?.files) return;
++    this.arrived = false;
++    cx.spawn(async (cx) => {
++      for (let i = 0; i < 4 && !this.arrived; i++) {
++        run("pane.go", { direction: "right" });
++        await cx.sleep(150);
++      }
++    });
++  }
++
+   // The tree key's presses, as the tab's nvim wrote them (with its leader).
+   async readTreeKey() {
+     const keys = (await this.nvimState()).tree_key;
+@@ -518,12 +582,13 @@
+       this.selected = Math.max(0, Math.min(rows.length - 1, to));
+     };
+     return {
+-      down: (_row, rows) => { this.revealing = null; move(rows, this.selected + 1); },
+-      up: (_row, rows) => { this.revealing = null; move(rows, this.selected - 1); },
+-      first: (_row, rows) => move(rows, 0),
+-      last: (_row, rows) => move(rows, rows.length - 1),
++      down: (_row, rows, cx) => { this.revealing = null; move(rows, this.selected + 1); this.followFile(rows[this.selected], cx); },
++      up: (_row, rows, cx) => { this.revealing = null; move(rows, this.selected - 1); this.followFile(rows[this.selected], cx); },
++      first: (_row, rows, cx) => { move(rows, 0); this.followFile(rows[this.selected], cx); },
++      last: (_row, rows, cx) => { move(rows, rows.length - 1); this.followFile(rows[this.selected], cx); },
+       open: (row, _rows, cx) => cx.spawn(async (cx) => this.openRow(row, cx)),
+       close: (row, _rows, cx) => this.closeRow(row, cx),
++      pane: () => run("herdr-nvim.pane"),
+       pick: (row, rows) => {
+         if (row) { this.picked.has(row.abs) ? this.picked.delete(row.abs) : this.picked.add(row.abs); move(rows, this.selected + 1); }
+       },

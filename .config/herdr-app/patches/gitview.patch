@@ -1,10 +1,15 @@
-a
-b
-raw
-diff --color -ruN a/gitview/chrome.js b/gitview/chrome.js
---- a/gitview/chrome.js	2026-12-29 20:22:46
-+++ b/gitview/chrome.js	2026-12-29 20:22:46
-@@ -127,10 +127,10 @@
+diff -ruN a/gitview/chrome.js b/gitview/chrome.js
+--- a/gitview/chrome.js	2026-12-30 10:26:09
++++ b/gitview/chrome.js	2026-12-30 11:17:41
+@@ -5,6 +5,7 @@
+ 
+ import { div, svg } from "gpui-kit";
+ import { h_flex, Textarea } from "gpui-base";
++import { settings } from "herdr";
+ import { LETTER_COLOR } from "./model.js";
+ 
+ const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+@@ -127,10 +128,10 @@
      .when(Boolean(h.onSend), (e) => e.child(iconButton(t, "gitview-send", "send", "Send to an agent (p)", h.onSend)));
  }
  
@@ -19,7 +24,7 @@ diff --color -ruN a/gitview/chrome.js b/gitview/chrome.js
      div()
        .id(`gitview-show-${label.toLowerCase()}`)
        .px(compact ? 4 : 7)
-@@ -143,7 +143,8 @@
+@@ -143,7 +144,8 @@
        .when(on, (e) => e.bg(t.raised).text_color(t.foreground))
        .when(!on, (e) => e.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -29,7 +34,7 @@ diff --color -ruN a/gitview/chrome.js b/gitview/chrome.js
    return h_flex()
      .flex_none()
      .p(1)
-@@ -151,15 +152,15 @@
+@@ -151,15 +153,15 @@
      .rounded(6)
      .border_1()
      .border_color(t.border)
@@ -50,7 +55,7 @@ diff --color -ruN a/gitview/chrome.js b/gitview/chrome.js
    return bar(t)
      .when(!view, (e) => e.child(div().flex_1().font_semibold().text_color(t.muted).child("Diff")))
      .when(Boolean(view), (e) =>
-@@ -169,7 +170,14 @@
+@@ -169,7 +171,14 @@
          .children(lineCounts(t, view.add, view.del))
          .child(pill(t, view.scope)),
      )
@@ -66,9 +71,36 @@ diff --color -ruN a/gitview/chrome.js b/gitview/chrome.js
      .child(spinner(t, loading))
      .when(Boolean(onClose), (e) => e.child(iconButton(t, "gitview-diff-close", "x", "Close the diff", onClose)));
  }
-diff --color -ruN a/gitview/filelist.js b/gitview/filelist.js
---- a/gitview/filelist.js	2026-12-29 20:22:46
-+++ b/gitview/filelist.js	2026-12-29 20:22:46
+@@ -228,7 +237,7 @@
+   space: "␣", pageup: "PgUp", pagedown: "PgDn", home: "Home", end: "End",
+ };
+ const capText = (k) => SYMBOL[k] ?? k;
+-const MONO = "JetBrains Mono";
++const mono = () => settings().font_family ?? "JetBrains Mono";
+ // Letters in the mono font; the symbols (⏎ ↑ ←) read better in the UI's.
+ const symbolic = (k) => k.length > 1 && capText(k).length === 1;
+ 
+@@ -246,7 +255,7 @@
+     .border_1()
+     .border_color(t.border)
+     .bg(t.raised)
+-    .when(!symbolic(k), (e) => e.font_family(MONO))
++    .when(!symbolic(k), (e) => e.font_family(mono()))
+     .text_size(symbolic(k) ? size + 1 : size)
+     .text_color(t.foreground)
+     .child(capText(k));
+@@ -293,7 +302,7 @@
+     .text_size(11)
+     .child(
+       prompt
+-        ? div().flex_1().min_w(0).truncate().font_family(MONO).text_color(t.foreground).child(prompt)
++        ? div().flex_1().min_w(0).truncate().font_family(mono()).text_color(t.foreground).child(prompt)
+         : flash
+         ? div().flex_1().min_w(0).truncate().text_color(t.blocked).child(flash)
+         : h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(shown.map((c) => keyChip(t, c))),
+diff -ruN a/gitview/filelist.js b/gitview/filelist.js
+--- a/gitview/filelist.js	2026-12-30 10:26:09
++++ b/gitview/filelist.js	2026-12-30 11:17:41
 @@ -3,6 +3,7 @@
  // on which machine, and for a commit which one: it was loaded with the
  // status, so an op always goes to the repo the rows came from.
@@ -134,10 +166,10 @@ diff --color -ruN a/gitview/filelist.js b/gitview/filelist.js
      const at = order.findIndex((r) => r.file.path === view.path && r.section.id === view.section);
      const next = at >= 0 ? order[at + delta] : null;
      return next ? this.findFile(next.file.path, next.section.id) : null;
-diff --color -ruN a/gitview/history.js b/gitview/history.js
---- a/gitview/history.js	2026-12-29 20:22:46
-+++ b/gitview/history.js	2026-12-29 20:22:46
-@@ -1,15 +1,21 @@
+diff -ruN a/gitview/history.js b/gitview/history.js
+--- a/gitview/history.js	2026-12-30 10:26:09
++++ b/gitview/history.js	2026-12-30 11:17:41
+@@ -1,15 +1,22 @@
  // The history view: its commits (from `json log`), the selection, the
 -// "branch only" filter, and how a commit row draws: the subject over
 -// "sha · when · author", refs (branches, tags) as small pills.
@@ -146,6 +178,7 @@ diff --color -ruN a/gitview/history.js b/gitview/history.js
  
  import { div } from "gpui-kit";
  import { h_flex, v_flex } from "gpui-base";
++import { settings } from "herdr";
  import { gv, onArgs } from "./engine.js";
  import { FileList } from "./filelist.js";
 +import { matcher, searchKey } from "./search.js";
@@ -161,7 +194,7 @@ diff --color -ruN a/gitview/history.js b/gitview/history.js
  export class History {
    // filter: only the branch's own commits (merge-base..HEAD).
    constructor(filter) {
-@@ -17,23 +23,55 @@
+@@ -17,23 +24,55 @@
      this.selected = 0;
      this.filter = filter;
      this.loading = false;
@@ -221,7 +254,7 @@ diff --color -ruN a/gitview/history.js b/gitview/history.js
      }
    }
  
-@@ -43,12 +81,12 @@
+@@ -43,12 +82,12 @@
    }
  
    move(delta) {
@@ -236,11 +269,10 @@ diff --color -ruN a/gitview/history.js b/gitview/history.js
    }
  }
  
-@@ -73,6 +111,26 @@
-   v.history.move(delta);
+@@ -74,6 +113,26 @@
    v.reveal(v.history.selected, { margin: COMMIT_ROW });
  }
-+
+ 
 +// `/`: the keys go to the query. The first time, the older commits load too.
 +export function startSearch(v, cx) {
 +  v.history.typing = true;
@@ -260,24 +292,34 @@ diff --color -ruN a/gitview/history.js b/gitview/history.js
 +  end: () => endSearch(v),
 +  typed: () => v.reveal(0, { margin: COMMIT_ROW }),
 +});
- 
++
  // A commit's files, as a file list of their own; the first one's diff shows.
  export function openCommit(v, c, cx, target = null) {
-diff --color -ruN a/gitview/icons/split.svg b/gitview/icons/split.svg
---- a/gitview/icons/split.svg	1970-01-01 07:00:00
-+++ b/gitview/icons/split.svg	2026-12-29 20:22:46
+   const where = v.work?.where;
+@@ -126,7 +185,7 @@
+         .min_w(0)
+         .text_size(11)
+         .text_color(t.dim)
+-        .child(div().flex_none().font_family("JetBrains Mono").child(c.short))
++        .child(div().flex_none().font_family(settings().font_family ?? "JetBrains Mono").child(c.short))
+         .child(div().flex_none().child(c.when ?? ""))
+         .child(div().min_w(0).truncate().child(c.author ?? "")),
+     );
+diff -ruN a/gitview/icons/split.svg b/gitview/icons/split.svg
+--- a/gitview/icons/split.svg	2026-12-30 10:26:09
++++ b/gitview/icons/split.svg	2026-12-30 11:17:41
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>
 \ No newline at end of file
-diff --color -ruN a/gitview/icons/unified.svg b/gitview/icons/unified.svg
---- a/gitview/icons/unified.svg	1970-01-01 07:00:00
-+++ b/gitview/icons/unified.svg	2026-12-29 20:22:46
+diff -ruN a/gitview/icons/unified.svg b/gitview/icons/unified.svg
+--- a/gitview/icons/unified.svg	2026-12-30 10:26:09
++++ b/gitview/icons/unified.svg	2026-12-30 11:17:41
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/></svg>
 \ No newline at end of file
-diff --color -ruN a/gitview/keys.js b/gitview/keys.js
---- a/gitview/keys.js	2026-12-29 20:22:46
-+++ b/gitview/keys.js	2026-12-29 20:22:46
+diff -ruN a/gitview/keys.js b/gitview/keys.js
+--- a/gitview/keys.js	2026-12-30 10:26:09
++++ b/gitview/keys.js	2026-12-30 11:17:41
 @@ -19,6 +19,8 @@
  
  // Returns false for keys it leaves to the app.
@@ -287,10 +329,54 @@ diff --color -ruN a/gitview/keys.js b/gitview/keys.js
    const k = keyName(e);
    const act = k && actionFor(tables(view), k);
    if (!act) return false;
-diff --color -ruN a/gitview/main.js b/gitview/main.js
---- a/gitview/main.js	2026-12-29 20:22:46
-+++ b/gitview/main.js	2026-12-29 20:22:46
-@@ -678,9 +678,11 @@
+@@ -53,7 +55,8 @@
+     if (tab) view.closeTab(tab, cx);
+   } else if (command === "focus:panel") {
+     if (view.follow) view.focusList(cx);
+-  } else if (what === "discard") view.discardConfirmed(command, cx);
++  } else if (command === "pane") view.togglePane(cx);
++  else if (what === "discard") view.discardConfirmed(command, cx);
+   else if (what === "key") view.key(keyEvent(arg), cx);
+   else if (what === "file") view.selectPath(arg, cx);
+   else if (what === "commit") {
+diff -ruN a/gitview/main.js b/gitview/main.js
+--- a/gitview/main.js	2026-12-30 10:26:09
++++ b/gitview/main.js	2026-12-30 11:17:41
+@@ -8,7 +8,7 @@
+ // only through shared state (shared.js).
+ //
+ // Views (modes.js): the changed files (flat or as a tree, `t`), the history
+-// (`l`) and a commit's files, the notes (`n`). Herdr-gitview's engine does
++// (`L`) and a commit's files, the notes (`n`). Herdr-gitview's engine does
+ // the git (`herdr-gitview json …`, `--on <machine>` for a remote space).
+ // Commands: `gitview.key:<key>`, `gitview.file:<path>`, `gitview.commit:<msg>`.
+ 
+@@ -378,7 +378,8 @@
+       if (rec) {
+         // Ours (gitview handed the file over): closed now, its diff shown
+         // again when the panel is (followHandoff: nvim's pane is gone).
+-        setHandoff(tab, { ...rec, seen: true });
++        // Local patch: herdr-nvim's is forgotten, so showing the panel opens nothing.
++        setHandoff(tab, rec.editor ? { ...rec, seen: true } : null);
+         if (!rec.editor) this.closeNvimOf(tab, cx); // gitview's editor: closeEditor below
+       }
+       const ed = liveEditor(tab);
+@@ -546,11 +547,12 @@
+     // The list it kept while hidden: its file at once (the refresh corrects
+     // it if it moved meanwhile: followSelection).
+     const known = same && this.list()?.shownFile();
+-    if (known) return this.select(known, cx);
++    // Local patch: selected only; `l` or a click opens its diff.
++    if (known) return this.select(known, cx, { open: false, browse: false });
+     cx.spawn(async (cx) => {
+       await this.loads.idle(cx);
+       const row = this.list()?.shownFile();
+-      if (row && this.place.shown() && this.tab() === tab && !diffPane(tab)) this.select(row, cx);
++      if (row && this.place.shown() && this.tab() === tab && !diffPane(tab)) this.select(row, cx, { open: false, browse: false });
+       cx.notify();
+     });
+   }
+@@ -678,9 +680,11 @@
      if (!tab || !work || !MODES[this.mode].actsOnWork) return;
      const view = liveView(viewIn(tab));
      if (!view || view.commit || view.root !== work.where.root || view.on !== work.where.on) return;
@@ -304,7 +390,54 @@ diff --color -ruN a/gitview/main.js b/gitview/main.js
        // Its rev moved (an agent wrote to it, it was staged in part): the
        // pane reloads it, and its header follows the counts.
        const now = work.viewFor(there);
-@@ -980,6 +982,12 @@
+@@ -777,13 +781,44 @@
+   }
+ 
+   move(delta, cx) {
+-    this.select(this.list()?.step(delta), cx);
++    this.select(this.list()?.step(delta), cx, { open: false });
+   }
+ 
+   edge(last, cx) {
+-    this.select(this.list()?.edge(last), cx);
++    this.select(this.list()?.edge(last), cx, { open: false });
+   }
+ 
++  // `gitview.pane` (cmd-j): the diff pane, or the nvim a file was handed to,
++  // hidden; with neither, the selected file's diff. The list has the keyboard.
++  togglePane(cx) {
++    const tab = this.tab();
++    if (!tab || !this.place.opensDiffPane) return;
++    const dp = diffPane(tab);
++    if (dp || herdrNvimPanes(tab).length || liveEditor(tab)) {
++      this.closeUnit([tab], cx);
++      if (dp) run("pane.close", { pane: dp.pane });
++      this.closeNvimOf(tab, cx);
++    } else {
++      const row = this.list()?.row();
++      if (row?.kind !== "file") return;
++      this.select(row, cx);
++    }
++    cx.spawn(async (cx) => {
++      // The new pane takes the keyboard as it shows: after that.
++      for (let i = 0; !dp && i < 20 && focused()?.pane !== diffPane(tab)?.pane; i++) await cx.sleep(100);
++      await cx.sleep(150);
++      this.focusList(cx);
++    });
++  }
++
++  // `l`: the file's diff in the diff pane (opened if there is none), or the
++  // folder unfolded. Moving (j/k) only follows in a pane already open.
++  choose(cx) {
++    const row = this.list()?.row();
++    if (row?.kind === "file") this.select(row, cx);
++    else this.fold(false, cx);
++  }
++
+   // Keep list item i in view (the list starts with 6 px of padding).
+   reveal(i, how) {
+     if (i >= 0) this.scroll.reveal(i + 1, how);
+@@ -980,6 +1015,12 @@
      else if (!sameFile(view, this.work.viewFor(row))) this.select(row, cx, { open: false, browse: false });
    }
  
@@ -317,7 +450,7 @@ diff --color -ruN a/gitview/main.js b/gitview/main.js
    // ---- notes ----------------------------------------------------------------
  
    notesKey() {
-@@ -1096,12 +1104,13 @@
+@@ -1096,12 +1137,13 @@
        })
        .on_key_down((e, cx) => {
          const mark = this.flash.mark();
@@ -332,9 +465,9 @@ diff --color -ruN a/gitview/main.js b/gitview/main.js
          this.flash.clearOlder(mark);
          cx.stop_propagation();
          cx.notify();
-diff --color -ruN a/gitview/modes.js b/gitview/modes.js
---- a/gitview/modes.js	2026-12-29 20:22:46
-+++ b/gitview/modes.js	2026-12-29 20:22:46
+diff -ruN a/gitview/modes.js b/gitview/modes.js
+--- a/gitview/modes.js	2026-12-30 10:26:09
++++ b/gitview/modes.js	2026-12-30 11:17:41
 @@ -8,9 +8,11 @@
  //   log: the history · notes: the review notes
  
@@ -418,17 +551,43 @@ diff --color -ruN a/gitview/modes.js b/gitview/modes.js
      body: (v, t, focused) => filesBody(v, t, focused, v.work),
      under: (v, t) => (v.scope === "worktree" && v.work
        ? commitBox(t, v.commitInput, v.typing, v.work.status.sections.some((s) => s.id === "staged"), v.commitRunning(), (cx) => v.commit(cx), v.width < 320)
-@@ -76,6 +110,8 @@
+@@ -76,7 +110,11 @@
        { caps: ["enter"], label: enterLabel, rank: 3, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
        { caps: ["x"], label: "discard", rank: 4, when: worktree, on: { x: (v, cx) => v.rowAction("discard", null, cx) } },
        { caps: ["c"], label: "commit", rank: 5, when: worktree, on: { c: (v) => worktree(v) && v.commitInput.focus() } },
+-      { caps: ["l"], label: "history", rank: 6, on: { l: (v, cx) => openLog(v, cx) } },
 +      { caps: ["escape"], label: "end search", rank: 0.5, when: (v) => Boolean(v.work?.query), on: {} }, // fileSearchKey
 +      { caps: ["/"], label: "search", rank: 5.5, on: { "/": startFileSearch } },
-       { caps: ["l"], label: "history", rank: 6, on: { l: (v, cx) => openLog(v, cx) } },
++      { caps: ["l"], label: "diff", rank: 0.7, on: { l: (v, cx) => v.choose(cx) } },
++      { caps: ["v"], label: "show / hide the diff pane (⌘J anywhere)", when: (v) => v.place.opensDiffPane, on: { v: (v, cx) => v.togglePane(cx) } },
++      { caps: ["L"], label: "history", rank: 6, on: { L: (v, cx) => openLog(v, cx) } },
        { caps: ["t"], label: "tree", rank: 7, on: { t: (v, cx) => v.toggleTree(cx) } },
        { caps: ["n"], label: "notes", rank: 8, on: { n: back("notes") } },
-@@ -114,29 +150,34 @@
-     // `history`: a fresh one (`l`); loaded when it has no commits yet.
+       { caps: ["w"], label: "uncommitted / vs base", on: { w: (v, cx) => v.toggleScope(cx) } },
+@@ -93,7 +131,7 @@
+       v.commitFiles = list;
+       v.scroll.top = 0;
+       const first = row ?? list.shownFile();
+-      if (first) v.select(first, cx, { line });
++      if (first) v.select(first, cx, { line, open: Boolean(row) });
+     },
+     header: (v, t) => {
+       const c = v.commitFiles;
+@@ -104,6 +142,8 @@
+     keys: [
+       { caps: ["j", "k"], label: "move", on: { j: down, down, k: up, up } },
+       { caps: ["enter"], label: enterLabel, rank: 1, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
++      { caps: ["l"], label: "diff", rank: 0.7, on: { l: (v, cx) => v.choose(cx) } },
++      { caps: ["v"], label: "show / hide the diff pane (⌘J anywhere)", when: (v) => v.place.opensDiffPane, on: { v: (v, cx) => v.togglePane(cx) } },
+       { caps: ["t"], label: "tree", rank: 2, on: { t: (v, cx) => v.toggleTree(cx) } },
+       { caps: ["escape"], label: "back", rank: 3, on: { escape: back("log"), h: back("log"), left: back("log") } },
+     ],
+@@ -111,32 +151,37 @@
+   log: {
+     title: "History",
+     list: () => null,
+-    // `history`: a fresh one (`l`); loaded when it has no commits yet.
++    // `history`: a fresh one (`L`); loaded when it has no commits yet.
      enter: (v, cx, { history } = {}) => {
        if (history) v.history = history;
 +      v.history.typing = false;
@@ -460,18 +619,39 @@ diff --color -ruN a/gitview/modes.js b/gitview/modes.js
      },
      keys: [
        { caps: ["j", "k"], label: "move", on: { j: (v) => logMove(v, 1), down: (v) => logMove(v, 1), k: (v) => logMove(v, -1), up: (v) => logMove(v, -1) } },
-       { caps: ["enter"], label: "files", rank: 1, on: { enter: (v, cx) => openCommit(v, v.history.current(), cx), right: (v, cx) => openCommit(v, v.history.current(), cx) } },
+-      { caps: ["enter"], label: "files", rank: 1, on: { enter: (v, cx) => openCommit(v, v.history.current(), cx), right: (v, cx) => openCommit(v, v.history.current(), cx) } },
 -      { caps: ["w"], label: "branch / all", rank: 2, on: { w: (v, cx) => toggleLogFilter(v, cx) } },
 -      { caps: ["escape"], label: "back", rank: 3, on: { escape: back("files"), h: back("files"), left: back("files"), l: back("files") } },
++      { caps: ["enter"], label: "files", rank: 1, on: { enter: (v, cx) => openCommit(v, v.history.current(), cx), right: (v, cx) => openCommit(v, v.history.current(), cx), l: (v, cx) => openCommit(v, v.history.current(), cx) } },
 +      { caps: ["/"], label: "search", rank: 2, on: { "/": (v, cx) => startSearch(v, cx) } },
 +      { caps: ["w"], label: "branch / all", rank: 3, on: { w: (v, cx) => toggleLogFilter(v, cx) } },
-+      { caps: ["escape"], label: (v) => (v.history?.query ? "end search" : "back"), rank: 4, on: { escape: (v, cx) => (v.history.query ? endSearch(v) : v.setMode("files", cx)), h: back("files"), left: back("files"), l: back("files") } },
++      { caps: ["escape"], label: (v) => (v.history?.query ? "end search" : "back"), rank: 4, on: { escape: (v, cx) => (v.history.query ? endSearch(v) : v.setMode("files", cx)), h: back("files"), left: back("files"), L: back("files") } },
      ],
    },
    notes: {
-diff --color -ruN a/gitview/search.js b/gitview/search.js
---- a/gitview/search.js	1970-01-01 07:00:00
-+++ b/gitview/search.js	2026-12-29 20:22:46
+diff -ruN a/gitview/notesview.js b/gitview/notesview.js
+--- a/gitview/notesview.js	2026-12-30 10:26:09
++++ b/gitview/notesview.js	2026-12-30 11:17:41
+@@ -3,6 +3,7 @@
+ 
+ import { div } from "gpui-kit";
+ import { h_flex, v_flex } from "gpui-base";
++import { settings } from "herdr";
+ import { iconButton, noteLines, pathLabel } from "./chrome.js";
+ import { removeNotes, showsNote } from "./shared.js";
+ import { openCommit } from "./history.js";
+@@ -84,7 +85,7 @@
+         .min_w(0)
+         .gap(2)
+         .child(h_flex().min_w(0).child(pathLabel(t, n.file, { size: 12, grow: false })).child(div().flex_none().text_size(12).text_color(t.accent).child(`:${noteLines(n)}`))
+-          .when(Boolean(n.commit), (e) => e.child(div().flex_none().pl(6).text_size(11).font_family("JetBrains Mono").text_color(t.dim).child(`@${n.commit?.slice(0, 7)}`))))
++          .when(Boolean(n.commit), (e) => e.child(div().flex_none().pl(6).text_size(11).font_family(settings().font_family ?? "JetBrains Mono").text_color(t.dim).child(`@${n.commit?.slice(0, 7)}`))))
+         .child(div().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(n.text.split("\n")[0])),
+     )
+     .when(tools, (e) => e.child(iconButton(t, `note-del-${n.id}`, "x", "Delete note (d)", (cx) => ctx.onDelete(n, cx))));
+diff -ruN a/gitview/search.js b/gitview/search.js
+--- a/gitview/search.js	2026-12-30 10:26:09
++++ b/gitview/search.js	2026-12-30 11:17:41
 @@ -0,0 +1,56 @@
 +// The search (`/`) of the list's views: the history's commits and the
 +// changed files. What's searched (`s`: History, FileList) holds `query` and
@@ -529,9 +709,9 @@ diff --color -ruN a/gitview/search.js b/gitview/search.js
 +    .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(s.query + (s.typing ? "▏" : "")))
 +    .child(div().flex_none().text_size(11).text_color(t.dim).child(String(count)));
 +}
-diff --color -ruN a/gitview/shared.js b/gitview/shared.js
---- a/gitview/shared.js	2026-12-29 20:22:46
-+++ b/gitview/shared.js	2026-12-29 20:22:46
+diff -ruN a/gitview/shared.js b/gitview/shared.js
+--- a/gitview/shared.js	2026-12-30 10:26:09
++++ b/gitview/shared.js	2026-12-30 11:17:41
 @@ -156,6 +156,9 @@
  
  export const vimOn = () => shared("gitview.vim") === true;
@@ -542,10 +722,18 @@ diff --color -ruN a/gitview/shared.js b/gitview/shared.js
  export const relativeOn = () => vimOn() && shared("gitview.vim.relative") !== false;
  export const setRelative = (on) => setShared("gitview.vim.relative", Boolean(on));
  
-diff --color -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
---- a/gitview-diff/chrome.js	2026-12-29 20:22:46
-+++ b/gitview-diff/chrome.js	2026-12-29 20:22:46
-@@ -127,10 +127,10 @@
+diff -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
+--- a/gitview-diff/chrome.js	2026-12-30 10:26:09
++++ b/gitview-diff/chrome.js	2026-12-30 10:39:12
+@@ -5,6 +5,7 @@
+ 
+ import { div, svg } from "gpui-kit";
+ import { h_flex, Textarea } from "gpui-base";
++import { settings } from "herdr";
+ import { LETTER_COLOR } from "./model.js";
+ 
+ const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+@@ -127,10 +128,10 @@
      .when(Boolean(h.onSend), (e) => e.child(iconButton(t, "gitview-send", "send", "Send to an agent (p)", h.onSend)));
  }
  
@@ -560,7 +748,7 @@ diff --color -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
      div()
        .id(`gitview-show-${label.toLowerCase()}`)
        .px(compact ? 4 : 7)
-@@ -143,7 +143,8 @@
+@@ -143,7 +144,8 @@
        .when(on, (e) => e.bg(t.raised).text_color(t.foreground))
        .when(!on, (e) => e.text_color(t.muted).hover((s) => s.text_color(t.foreground)))
        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -570,7 +758,7 @@ diff --color -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
    return h_flex()
      .flex_none()
      .p(1)
-@@ -151,15 +152,15 @@
+@@ -151,15 +153,15 @@
      .rounded(6)
      .border_1()
      .border_color(t.border)
@@ -591,7 +779,7 @@ diff --color -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
    return bar(t)
      .when(!view, (e) => e.child(div().flex_1().font_semibold().text_color(t.muted).child("Diff")))
      .when(Boolean(view), (e) =>
-@@ -169,7 +170,14 @@
+@@ -169,7 +171,14 @@
          .children(lineCounts(t, view.add, view.del))
          .child(pill(t, view.scope)),
      )
@@ -607,9 +795,36 @@ diff --color -ruN a/gitview-diff/chrome.js b/gitview-diff/chrome.js
      .child(spinner(t, loading))
      .when(Boolean(onClose), (e) => e.child(iconButton(t, "gitview-diff-close", "x", "Close the diff", onClose)));
  }
-diff --color -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
---- a/gitview-diff/diffview.js	2026-12-29 20:22:46
-+++ b/gitview-diff/diffview.js	2026-12-29 20:22:46
+@@ -228,7 +237,7 @@
+   space: "␣", pageup: "PgUp", pagedown: "PgDn", home: "Home", end: "End",
+ };
+ const capText = (k) => SYMBOL[k] ?? k;
+-const MONO = "JetBrains Mono";
++const mono = () => settings().font_family ?? "JetBrains Mono";
+ // Letters in the mono font; the symbols (⏎ ↑ ←) read better in the UI's.
+ const symbolic = (k) => k.length > 1 && capText(k).length === 1;
+ 
+@@ -246,7 +255,7 @@
+     .border_1()
+     .border_color(t.border)
+     .bg(t.raised)
+-    .when(!symbolic(k), (e) => e.font_family(MONO))
++    .when(!symbolic(k), (e) => e.font_family(mono()))
+     .text_size(symbolic(k) ? size + 1 : size)
+     .text_color(t.foreground)
+     .child(capText(k));
+@@ -293,7 +302,7 @@
+     .text_size(11)
+     .child(
+       prompt
+-        ? div().flex_1().min_w(0).truncate().font_family(MONO).text_color(t.foreground).child(prompt)
++        ? div().flex_1().min_w(0).truncate().font_family(mono()).text_color(t.foreground).child(prompt)
+         : flash
+         ? div().flex_1().min_w(0).truncate().text_color(t.blocked).child(flash)
+         : h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(shown.map((c) => keyChip(t, c))),
+diff -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
+--- a/gitview-diff/diffview.js	2026-12-30 10:26:09
++++ b/gitview-diff/diffview.js	2026-12-30 10:39:12
 @@ -18,21 +18,66 @@
  // Diff rows, note cards and the composer in display order. A card follows
  // the last row of its range on its saved side (new for legacy notes).
@@ -683,7 +898,23 @@ diff --color -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
  export function rowSize(item) {
    if (item.composer) return COMPOSER;
    if (!item.note) return ROW;
-@@ -163,22 +208,32 @@
+@@ -53,6 +98,15 @@
+     case "@gutter_now": return t.foreground;
+     case "@fold": return t.raised;
+     case "@fold_fg": return t.muted;
++    // The engine's dark set (One Dark) in the theme's own colors, by the roles
++    // Dracula gives them; its light set stays.
++    case "#dcdfe4": case "#e06c75": return t.foreground; // plain, names
++    case "#c678dd": return t.ansi5; // keywords
++    case "#98c379": return t.ansi3; // strings
++    case "#61afef": return t.ansi2; // functions
++    case "#e5c07b": return t.ansi4; // numbers, constants
++    case "#56b6c2": return t.ansi6; // escapes
++    case "#5c6370": return t.ansi8; // comments
+     default: return c;
+   }
+ }
+@@ -163,22 +217,32 @@
  
  // ctx: {t, cursor, relative (relative numbers), selection: [a, b] | null, focused, composer (TextareaState),
  // pending (the note being written), offsetX (sideways offset px),
@@ -721,7 +952,7 @@ diff --color -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
      .overflow_hidden()
      .when(row.k === "fold", (e) => e.cursor_pointer())
      .when(Boolean(row.bg), (e) => e.bg(color(row.bg, t)))
-@@ -192,7 +247,7 @@
+@@ -192,7 +256,7 @@
        e
          .child(div().absolute().inset_0().bg(cursor))
          .child(div().absolute().top_0().bottom_0().left_0().w(2).bg(ctx.focused ? t.accent : t.dim)))
@@ -730,7 +961,7 @@ diff --color -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
      .on_mouse_move((_e, cx) => ctx.onMove(index, cx))
      // The text sits in a layer pushed left by the sideways offset, so the
      // tail of a line wider than the pane comes into view; the row clips it.
-@@ -207,7 +262,9 @@
+@@ -207,7 +271,9 @@
          .items_center()
          .children(
            row.s.map(([text, fg, bg]) => {
@@ -741,9 +972,9 @@ diff --color -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
              // A span tinted like its row is painted once: twice would stack the
              // translucent tint (darker boxes behind the text).
              const own = Boolean(bg) && !selected && bg !== row.bg;
-diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
---- a/gitview-diff/main.js	2026-12-29 20:22:46
-+++ b/gitview-diff/main.js	2026-12-29 20:22:46
+diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
+--- a/gitview-diff/main.js	2026-12-30 10:26:09
++++ b/gitview-diff/main.js	2026-12-30 11:17:17
 @@ -10,7 +10,8 @@
  // saves, esc cancels); on a note's lines e rewrites it and d deletes it;
  // enter opens nvim at the cursor (on a fold: unfolds); s/u/x stage,
@@ -782,7 +1013,15 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    { caps: ["v"], label: "select", rank: 5, when: diffShown, on: { v: inDiff((v) => { v.anchor = v.anchor === null ? v.cursor : null; }) } },
    { caps: ["a"], label: "note", rank: 6, when: diffShown, on: { a: inDiff((v) => v.annotate()) } },
    { caps: ["enter"], label: (v) => editorLabel(v.view?.root, v.view?.on), rank: 3, on: { enter: (v, cx) => v.enterKey(cx) } },
-@@ -95,6 +98,7 @@
+@@ -71,6 +74,7 @@
+   { caps: ["r"], label: "reload", on: { r: (v, cx) => v.reload(cx) } },
+   { caps: ["escape"], label: "clear the selection", on: { escape: (v) => { v.anchor = null; } } },
+   { caps: ["V"], label: "vim motions on / off (this pane)", on: { V: (v) => v.toggleVim() } },
++  { caps: ["⌘J"], label: "hide this pane (v in the list)", when: (v) => v.place.closeButton, on: {} },
+   { caps: ["?"], label: "all keys", on: { "?": (v) => toggleKeys("gitview: the diff pane", [{ title: "Diff pane", table: KEYS }, ...(vimOn() ? [{ title: "Vim motions (diff pane only; V: off)", table: VIM_KEYS }] : [])], v) } },
+ ];
+ const NOTE_KEYS = [{ caps: ["enter"], label: "save the note", rank: 1, on: {} }, { caps: ["escape"], label: "cancel", rank: 2, on: {} }];
+@@ -95,6 +99,7 @@
      this.diff = EMPTY;
      this.cursor = 0;
      this.anchor = null;
@@ -790,7 +1029,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
      this.vim = new Vim();
      this.vimWas = vimOn(); // the switch as the last key saw it (a flip elsewhere drops what's pending)
      this.dragging = false;
-@@ -336,7 +340,7 @@
+@@ -336,7 +341,7 @@
  
    // How far row i is below the top of the view (px), null when not drawn.
    rowOffset(i) {
@@ -799,7 +1038,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
      return at >= 0 && this.scroll.offsets[at] !== undefined ? this.scroll.offsets[at] - this.scroll.top : null;
    }
  
-@@ -378,6 +382,34 @@
+@@ -378,6 +383,34 @@
      this.publishCursor();
    }
  
@@ -834,7 +1073,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    // h/l and ←/→: scroll the rows sideways by 4 columns a press (the cursor
    // stays on its line; only the view moves). on_key_down redraws after a
    // handled key, so this one doesn't notify.
-@@ -395,9 +427,15 @@
+@@ -395,9 +428,15 @@
    // The sideways content width, from the data: the widest row's display
    // columns plus room, at one column's width. Redraws when it changed.
    sizeContent(cx) {
@@ -851,7 +1090,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    // One column's measured width (px), from the probe: on a font, size or
    // zoom change it re-sizes the content and redraws.
    setColumn(col, cx) {
-@@ -603,6 +641,12 @@
+@@ -603,6 +642,12 @@
      if (this.view) this.loadDiff(cx, { keep: true });
    }
  
@@ -864,7 +1103,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    command(command, cx) {
      const [what, ...rest] = command.split(":");
      if (command === "focus") takeKeyboard(this, cx);
-@@ -628,7 +672,8 @@
+@@ -628,7 +673,8 @@
  
    // ---- mouse ----------------------------------------------------------------
  
@@ -874,7 +1113,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
      this.focusHere(cx);
      this.vim.reset();
      this.flash.clear();
-@@ -720,21 +765,21 @@
+@@ -720,21 +766,21 @@
      const notes = key && of ? notesForView(key, of).filter((n) => n.id !== this.pendingNote?.edit) : [];
      // The display rows and their heights only when what they're made of
      // changed (a render comes on every wheel tick and any shared write).
@@ -900,7 +1139,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
        if (at >= 0) {
          this.scroll.top = this.scroll.offsets[at] - a.offset;
          this.scroll.clamp();
-@@ -744,12 +789,13 @@
+@@ -744,12 +790,13 @@
        // Rows and their display places now agree: scroll to the one asked for.
        const r = this.pendingReveal;
        this.pendingReveal = null;
@@ -915,7 +1154,7 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
        relative: relativeOn(),
        selection: this.selection(),
        focused,
-@@ -759,7 +805,7 @@
+@@ -759,7 +806,7 @@
        // Sideways scrolling: how far the text is pushed left (the tint,
        // selection and cursor bar stay in the visible width).
        offsetX: this.scroll.left,
@@ -924,7 +1163,16 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
        onMove: (i, cx) => this.over(i, cx),
        onDeleteNote: (n, cx) => { removeNotes(key, [n.id]); cx.notify(); },
      };
-@@ -817,6 +863,7 @@
+@@ -780,7 +827,7 @@
+           .flex_col()
+           .relative()
+           .font_family(settings().font_family ?? "JetBrains Mono")
+-          .text_size(12)
++          .text_size(settings().font_size ?? 12) // fits ROW (diffview.js) up to 15
+           .child(this.scroll.view(t, (i) => diffs.renderRow(display[i], ctx)))
+           .child(diffs.columnProbe((col, cx) => this.setColumn(col, cx)))
+           .when(Boolean(this.diff.error || this.diff.empty || this.diff.binary), (e) =>
+@@ -817,6 +864,7 @@
        .child(diffHeader(t, this.view, {
          loading: this.loads.shown(),
          onClose: this.place.closeButton ? () => this.closePane() : null,
@@ -932,9 +1180,9 @@ diff --color -ruN a/gitview-diff/main.js b/gitview-diff/main.js
          rich: rich ? { preview, compact: this.width < 420, onPick: (on, cx) => { this.togglePreview(cx, on); cx.notify(); } } : null,
        }))
        .child(body)
-diff --color -ruN a/gitview-diff/shared.js b/gitview-diff/shared.js
---- a/gitview-diff/shared.js	2026-12-29 20:22:46
-+++ b/gitview-diff/shared.js	2026-12-29 20:22:46
+diff -ruN a/gitview-diff/shared.js b/gitview-diff/shared.js
+--- a/gitview-diff/shared.js	2026-12-30 10:26:09
++++ b/gitview-diff/shared.js	2026-12-30 10:39:12
 @@ -156,6 +156,9 @@
  
  export const vimOn = () => shared("gitview.vim") === true;
@@ -945,9 +1193,9 @@ diff --color -ruN a/gitview-diff/shared.js b/gitview-diff/shared.js
  export const relativeOn = () => vimOn() && shared("gitview.vim.relative") !== false;
  export const setRelative = (on) => setShared("gitview.vim.relative", Boolean(on));
  
-diff --color -ruN a/gitview-diff/vim.js b/gitview-diff/vim.js
---- a/gitview-diff/vim.js	2026-12-29 20:22:46
-+++ b/gitview-diff/vim.js	2026-12-29 20:22:46
+diff -ruN a/gitview-diff/vim.js b/gitview-diff/vim.js
+--- a/gitview-diff/vim.js	2026-12-30 10:26:09
++++ b/gitview-diff/vim.js	2026-12-30 10:39:12
 @@ -16,7 +16,7 @@
  // Rows are the pane's rows (a removed line is a row, a fold is a row): the
  // relative numbers in the gutter are what j/k counts.
@@ -990,3 +1238,41 @@ diff --color -ruN a/gitview-diff/vim.js b/gitview-diff/vim.js
      if (at < 0 || !s.offsets[at + 1]) return;
      const a = s.offsets[at], b = s.offsets[at + 1];
      s.top = where === "t" ? a : where === "b" ? b - s.height : a - (s.height - (b - a)) / 2;
+diff -ruN a/gitview-keys/chrome.js b/gitview-keys/chrome.js
+--- a/gitview-keys/chrome.js	2026-12-30 10:26:09
++++ b/gitview-keys/chrome.js	2026-12-30 10:39:12
+@@ -5,6 +5,7 @@
+ 
+ import { div, svg } from "gpui-kit";
+ import { h_flex, Textarea } from "gpui-base";
++import { settings } from "herdr";
+ import { LETTER_COLOR } from "./model.js";
+ 
+ const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+@@ -228,7 +229,7 @@
+   space: "␣", pageup: "PgUp", pagedown: "PgDn", home: "Home", end: "End",
+ };
+ const capText = (k) => SYMBOL[k] ?? k;
+-const MONO = "JetBrains Mono";
++const mono = () => settings().font_family ?? "JetBrains Mono";
+ // Letters in the mono font; the symbols (⏎ ↑ ←) read better in the UI's.
+ const symbolic = (k) => k.length > 1 && capText(k).length === 1;
+ 
+@@ -246,7 +247,7 @@
+     .border_1()
+     .border_color(t.border)
+     .bg(t.raised)
+-    .when(!symbolic(k), (e) => e.font_family(MONO))
++    .when(!symbolic(k), (e) => e.font_family(mono()))
+     .text_size(symbolic(k) ? size + 1 : size)
+     .text_color(t.foreground)
+     .child(capText(k));
+@@ -293,7 +294,7 @@
+     .text_size(11)
+     .child(
+       prompt
+-        ? div().flex_1().min_w(0).truncate().font_family(MONO).text_color(t.foreground).child(prompt)
++        ? div().flex_1().min_w(0).truncate().font_family(mono()).text_color(t.foreground).child(prompt)
+         : flash
+         ? div().flex_1().min_w(0).truncate().text_color(t.blocked).child(flash)
+         : h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(shown.map((c) => keyChip(t, c))),

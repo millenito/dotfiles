@@ -35,6 +35,16 @@ grep -q 'ask-view.js' "$app/mods/chat/main.js" || perl -pi -e '
     s/^(  submitCustomPrompt\(text, cx\) \{\n)/$1    if (askText(this, text, cx)) return;\n/' "$app/mods/chat/main.js"
 [ "$(grep -cE 'ask-view\.js|= askBox\(this|askText\(this' "$app/mods/chat/main.js")" = 3 ] || echo "warning: herdr-chat-plus changed: the question card is not (fully) patched in" >&2
 
+# herdr-nvim's Files sidebar opens the tree only; a chosen file opens nvim.
+gen="$app/mods/herdr-nvim/$(sed -n 's#^export \* from "\./\(gen/[^/]*\)/main\.js";#\1#p' "$app/mods/herdr-nvim/main.js")"
+if ! patch -R -p2 -s -f --dry-run -d "$gen" <"$src/patches/herdr-nvim.patch" >/dev/null 2>&1; then
+    if patch -p2 -s -f --dry-run -d "$gen" <"$src/patches/herdr-nvim.patch" >/dev/null 2>&1; then
+        patch -p2 -s -d "$gen" <"$src/patches/herdr-nvim.patch"
+    else
+        echo "warning: herdr-nvim changed: its Files sidebar still opens nvim by itself" >&2
+    fi
+fi
+
 # herdr-artifacts (github.com/jmoyers/herdr-artifacts, its artifacts/ folder copied
 # to mods/artifacts; its Claude hooks are not needed) misses artifacts made through
 # the MCP server: patches/artifacts rewrites those calls for its scanner.

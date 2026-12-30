@@ -79,6 +79,7 @@
     "cmd-o": "herdr-nvim.pick",
     "cmd-shift-e": "herdr-nvim.reveal",
     "cmd-shift-g": "mod.open:gitview-sidebar",
+    "cmd-j": "herdr-nvim.pane",
     "cmd-g": "mod.open:gitview-tab",
     "cmd-shift-n": "mod.open:chat",
     "cmd-shift-f": "mod.open:redline-tab"
