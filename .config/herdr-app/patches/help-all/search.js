@@ -3,6 +3,7 @@
 
 // Commands in keys.json that aren't Herdr's own.
 const NAMES = {
+  "mod.open:file-picker": "Find a file, with a preview",
   "mod.open:herdr-nvim": "Files sidebar: open / close",
   "herdr-nvim.reveal": "Files sidebar: go to it, on nvim's file",
   "herdr-nvim.pane": "Show / hide the pane beside the sidebar",

@@ -4,8 +4,8 @@ Tracked in `~/dotfiles/.config/herdr-app/` (`$DOT` below) and linked here.
 That repo is public: no work names, paths or secrets in it.
 
 ## Where to edit
-- `keys.json`, `settings.json`, `layouts/main-copy.json` and `mods/tui-keys`
-  are links into `$DOT`. Edit them there, then `touch -h` the link here to reload.
+- `keys.json`, `settings.json`, `layouts/main-copy.json`, `mods/tui-keys`
+  and `mods/file-picker` (cmd-p) are links into `$DOT`. Edit them there, then `touch -h` the link here to reload.
 - `layouts/millenito.json` is the layout in use. It is a copy: edit it in `$DOT`,
   then run `~/dotfiles/scripts/herdr_chat_layout.sh`.
 - Built by that script, so edits here are lost: `sheet-tabs-preview` (from Herdr's
