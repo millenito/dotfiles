@@ -1,16 +1,4 @@
 {
-  "zoom": 1,
-  "sounds": {
-    "enabled": false
-  },
-  "font": "Iosevka Nerd Font",
-  "font_ligatures": false,
-  "terminal_rtl": false,
-  "terminal_line_height": 1,
-  "terminal_cell_width": 1,
-  "terminal_scroll_speed": 1.3300000429153442,
-  "minimum_contrast": 1,
-  "theme": "dracula",
   "layouts": {
     "main": {
       "space_marks": "color",
@@ -21,5 +9,17 @@
       "helpers": "show"
     }
   },
-  "telemetry": false
+  "zoom": 1.0,
+  "sounds": {
+    "enabled": false
+  },
+  "font": "Iosevka Nerd Font",
+  "font_ligatures": false,
+  "terminal_rtl": false,
+  "terminal_line_height": 1.0,
+  "terminal_cell_width": 1.0,
+  "terminal_scroll_speed": 1.3300000429153442,
+  "telemetry": false,
+  "minimum_contrast": 1.0,
+  "theme": "dracula"
 }
