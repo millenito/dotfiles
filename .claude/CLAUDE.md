@@ -19,3 +19,8 @@ When the user types `/graphify`, invoke the Skill tool with `skill: "graphify"` 
 
 # Browser
 - My browser is Search (github.com/driceroland/Search). Use the `search` MCP server by default to open and work in web pages.
+
+# Herdr
+- Two Herdrs exist. `HC_TERMINAL_ID` set = you are inside the Herdr desktop app. `HERDR_ENV=1` = the TUI: use the `herdr` skill.
+- In the desktop app, don't use the `herdr` skill or CLI; its `HERDR_ENV` check doesn't apply. Spaces, tabs, panes: `herdr-app` (read `herdr-app --skill` first). Running or messaging agents and terminals: `hc` (read `hc --skill` first).
+- Only when changing the desktop app itself (layouts, keys, mods, themes): first read `~/.config/herdr-app/AGENTS.local.md`. Then, in `AGENTS.md` there, always read "Changing things safely" and every section about what you change. It is large, so list its headings first.

@@ -223,7 +223,7 @@ read -p $'\e[1;93mCopy Herdr desktop app configs? (Y/N)\e[0m: ' confirm
 if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
     # Linked one by one: the app keeps sockets, state and its own files in the same folder
     mkdir -p ~/.config/herdr-app/{themes,mods,layouts} ~/"${BACKUP}"/.config/herdr-app/{themes,mods,layouts}
-    for f in keys.json settings.json themes/dracula.json mods/tui-keys layouts/main-copy.json; do
+    for f in keys.json settings.json AGENTS.local.md themes/dracula.json mods/tui-keys layouts/main-copy.json; do
         [[ -e ~/.config/herdr-app/$f && ! -L ~/.config/herdr-app/$f ]] && mv ~/.config/herdr-app/$f ~/"${BACKUP}"/.config/herdr-app/$f
         ln -sfnv $(pwd)/.config/herdr-app/$f ~/.config/herdr-app/$f
     done
