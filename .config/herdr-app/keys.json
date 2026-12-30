@@ -33,8 +33,8 @@
     "cmd-alt-shift-down": "pane.swap:down",
     "f2": "tab.rename",
     "shift-f2": "space.rename",
-    "cmd-/": "app.help",
-    "cmd-shift-/": "app.help",
+    "cmd-/": "mod.open:help-all",
+    "cmd-shift-/": "mod.open:help-all",
     "cmd-b": "layout.toggle:sidebar",
     "cmd-=": "app.zoom_in",
     "cmd-+": "app.zoom_in",
@@ -78,9 +78,9 @@
     "cmd-e": "mod.open:herdr-nvim",
     "cmd-o": "herdr-nvim.pick",
     "cmd-shift-e": "herdr-nvim.reveal",
-    "cmd-shift-g": "mod.open:gitview-sidebar",
+    "cmd-g": "mod.open:gitview-sidebar",
     "cmd-j": "herdr-nvim.pane",
-    "cmd-g": "mod.open:gitview-tab",
+    "cmd-shift-g": "mod.open:gitview-tab",
     "cmd-shift-n": "mod.open:chat",
     "cmd-shift-f": "mod.open:redline-tab"
   },
@@ -119,6 +119,7 @@
     "ctrl-l": "tui-keys.right",
     "cmd-i": "chat-follow.toggle",
     "cmd-;": "chat.side",
-    "cmd-shift-a": "sheet-tabs-preview.artifacts"
+    "cmd-shift-a": "sheet-tabs-preview.artifacts",
+    "cmd-shift-v": "layout.toggle:preview-panel"
   }
 }

@@ -1,6 +1,6 @@
 diff -ruN a/gitview/chrome.js b/gitview/chrome.js
 --- a/gitview/chrome.js	2026-12-30 10:26:09
-+++ b/gitview/chrome.js	2026-12-30 11:17:41
++++ b/gitview/chrome.js	2026-12-30 11:30:11
 @@ -5,6 +5,7 @@
  
  import { div, svg } from "gpui-kit";
@@ -100,7 +100,7 @@ diff -ruN a/gitview/chrome.js b/gitview/chrome.js
          : h_flex().flex_1().min_w(0).gap(12).overflow_hidden().children(shown.map((c) => keyChip(t, c))),
 diff -ruN a/gitview/filelist.js b/gitview/filelist.js
 --- a/gitview/filelist.js	2026-12-30 10:26:09
-+++ b/gitview/filelist.js	2026-12-30 11:17:41
++++ b/gitview/filelist.js	2026-12-30 11:30:11
 @@ -3,6 +3,7 @@
  // on which machine, and for a commit which one: it was loaded with the
  // status, so an op always goes to the repo the rows came from.
@@ -168,7 +168,7 @@ diff -ruN a/gitview/filelist.js b/gitview/filelist.js
      return next ? this.findFile(next.file.path, next.section.id) : null;
 diff -ruN a/gitview/history.js b/gitview/history.js
 --- a/gitview/history.js	2026-12-30 10:26:09
-+++ b/gitview/history.js	2026-12-30 11:17:41
++++ b/gitview/history.js	2026-12-30 11:30:11
 @@ -1,15 +1,22 @@
  // The history view: its commits (from `json log`), the selection, the
 -// "branch only" filter, and how a commit row draws: the subject over
@@ -307,19 +307,57 @@ diff -ruN a/gitview/history.js b/gitview/history.js
      );
 diff -ruN a/gitview/icons/split.svg b/gitview/icons/split.svg
 --- a/gitview/icons/split.svg	2026-12-30 10:26:09
-+++ b/gitview/icons/split.svg	2026-12-30 11:17:41
++++ b/gitview/icons/split.svg	2026-12-30 11:30:11
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>
 \ No newline at end of file
 diff -ruN a/gitview/icons/unified.svg b/gitview/icons/unified.svg
 --- a/gitview/icons/unified.svg	2026-12-30 10:26:09
-+++ b/gitview/icons/unified.svg	2026-12-30 11:17:41
++++ b/gitview/icons/unified.svg	2026-12-30 11:30:11
 @@ -0,0 +1 @@
 +<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/></svg>
 \ No newline at end of file
+diff -ruN a/gitview/keymap.js b/gitview/keymap.js
+--- a/gitview/keymap.js	2026-12-30 10:26:09
++++ b/gitview/keymap.js	2026-12-30 11:30:11
+@@ -11,7 +11,7 @@
+ // the chip and the card's line when it doesn't apply now; `label` may be
+ // `label(v)` (Enter's says the editor it starts).
+ 
+-import { closeOverlay, openOverlay, setShared, shared } from "herdr";
++import { checking, closeOverlay, openOverlay, setShared, shared } from "herdr";
+ 
+ // The run for key `k` in the first table that has it, or null.
+ export function actionFor(tables, k) {
+@@ -34,6 +34,16 @@
+ // keys: [{caps, label}]}].
+ export function cardOf(groups, v) {
+   return groups.map(({ title, table }) => ({ title, keys: table.filter((e) => !e.when || e.when(v)).map((e) => ({ caps: e.caps, label: labelOf(e, v) })) }));
++}
++
++// Local patch: every key, whatever applies now, for the all-keys popup (mod
++// help-all), saved as shared `key`. `help`: an entry's words there, when its
++// label depends on the moment. A key without a run of its own is a hint: left out
++// unless its table is all hints (`vim`).
++export function saveKeys(key, groups) {
++  if (checking()) return;
++  const all = groups.map(({ title, table, vim }) => ({ title, keys: table.filter((e) => vim || Object.keys(e.on).length).map((e) => ({ caps: e.caps, label: e.help ?? e.label })) }));
++  if (JSON.stringify(shared(key)) !== JSON.stringify(all)) setShared(key, all);
+ }
+ 
+ // The keys card (mod gitview-keys, a dialog): opens it, or closes it when
 diff -ruN a/gitview/keys.js b/gitview/keys.js
 --- a/gitview/keys.js	2026-12-30 10:26:09
-+++ b/gitview/keys.js	2026-12-30 11:17:41
++++ b/gitview/keys.js	2026-12-30 11:30:11
+@@ -6,7 +6,7 @@
+ 
+ import { keyEvent, keyName } from "./modkit.js";
+ import { MODES } from "./modes.js";
+-import { actionFor, chipsOf, toggleKeys } from "./keymap.js";
++import { actionFor, chipsOf, saveKeys, toggleKeys } from "./keymap.js";
+ 
+ // The keys every view has.
+ const EVERYWHERE = [
 @@ -19,6 +19,8 @@
  
  // Returns false for keys it leaves to the app.
@@ -329,7 +367,19 @@ diff -ruN a/gitview/keys.js b/gitview/keys.js
    const k = keyName(e);
    const act = k && actionFor(tables(view), k);
    if (!act) return false;
-@@ -53,7 +55,8 @@
+@@ -35,6 +37,11 @@
+   toggleKeys("gitview: the file list", [...order.map((m) => ({ title: MODES[m].title, table: MODES[m].keys })), { title: "Everywhere", table: EVERYWHERE }], view);
+ }
+ 
++export const saveAllKeys = () => saveKeys("help.gitview", [
++  ...Object.values(MODES).map((m) => ({ title: `gitview: ${m.title.toLowerCase()}`, table: m.keys })),
++  { title: "gitview: everywhere in the list", table: EVERYWHERE },
++]);
++
+ export function runCommand(view, command, cx) {
+   const [what, ...rest] = command.split(":");
+   const arg = rest.join(":");
+@@ -53,7 +60,8 @@
      if (tab) view.closeTab(tab, cx);
    } else if (command === "focus:panel") {
      if (view.follow) view.focusList(cx);
@@ -341,7 +391,7 @@ diff -ruN a/gitview/keys.js b/gitview/keys.js
    else if (what === "commit") {
 diff -ruN a/gitview/main.js b/gitview/main.js
 --- a/gitview/main.js	2026-12-30 10:26:09
-+++ b/gitview/main.js	2026-12-30 11:17:41
++++ b/gitview/main.js	2026-12-30 11:30:11
 @@ -8,7 +8,7 @@
  // only through shared state (shared.js).
  //
@@ -351,7 +401,24 @@ diff -ruN a/gitview/main.js b/gitview/main.js
  // the git (`herdr-gitview json …`, `--on <machine>` for a remote space).
  // Commands: `gitview.key:<key>`, `gitview.file:<path>`, `gitview.commit:<msg>`.
  
-@@ -378,7 +378,8 @@
+@@ -30,7 +30,7 @@
+ import { TabView, forwardTo } from "./tabs.js";
+ import { unzoom } from "./zoom.js";
+ import { footer } from "./chrome.js";
+-import { chipsFor, handleKey, runCommand, showKeys } from "./keys.js";
++import { chipsFor, handleKey, runCommand, saveAllKeys, showKeys } from "./keys.js";
+ import { MODES } from "./modes.js";
+ 
+ // exec gives up on a program after 30 s: a commit that took that long may
+@@ -41,6 +41,7 @@
+   init(_props, cx) {
+     this.tr = new Tracer("list", () => ({ tab: this.tab(), space: this.ctx?.space }), () => this.traceState());
+     this.tr.start(cx);
++    saveAllKeys();
+     this.place = listPlacement(props()); // props(): read here only (placement.js)
+     this.follow = this.place.follow(); // the panel follows the tab (placement.js)
+     // The shown tab's gitview (tabs.js); the panel keeps one per tab it's
+@@ -378,7 +379,8 @@
        if (rec) {
          // Ours (gitview handed the file over): closed now, its diff shown
          // again when the panel is (followHandoff: nvim's pane is gone).
@@ -361,7 +428,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
          if (!rec.editor) this.closeNvimOf(tab, cx); // gitview's editor: closeEditor below
        }
        const ed = liveEditor(tab);
-@@ -546,11 +547,12 @@
+@@ -546,11 +548,12 @@
      // The list it kept while hidden: its file at once (the refresh corrects
      // it if it moved meanwhile: followSelection).
      const known = same && this.list()?.shownFile();
@@ -376,7 +443,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
        cx.notify();
      });
    }
-@@ -678,9 +680,11 @@
+@@ -678,9 +681,11 @@
      if (!tab || !work || !MODES[this.mode].actsOnWork) return;
      const view = liveView(viewIn(tab));
      if (!view || view.commit || view.root !== work.where.root || view.on !== work.where.on) return;
@@ -390,7 +457,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
        // Its rev moved (an agent wrote to it, it was staged in part): the
        // pane reloads it, and its header follows the counts.
        const now = work.viewFor(there);
-@@ -777,13 +781,44 @@
+@@ -777,13 +782,44 @@
    }
  
    move(delta, cx) {
@@ -437,7 +504,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
    // Keep list item i in view (the list starts with 6 px of padding).
    reveal(i, how) {
      if (i >= 0) this.scroll.reveal(i + 1, how);
-@@ -980,6 +1015,12 @@
+@@ -980,6 +1016,12 @@
      else if (!sameFile(view, this.work.viewFor(row))) this.select(row, cx, { open: false, browse: false });
    }
  
@@ -450,7 +517,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
    // ---- notes ----------------------------------------------------------------
  
    notesKey() {
-@@ -1096,12 +1137,13 @@
+@@ -1096,12 +1138,13 @@
        })
        .on_key_down((e, cx) => {
          const mark = this.flash.mark();
@@ -467,7 +534,7 @@ diff -ruN a/gitview/main.js b/gitview/main.js
          cx.notify();
 diff -ruN a/gitview/modes.js b/gitview/modes.js
 --- a/gitview/modes.js	2026-12-30 10:26:09
-+++ b/gitview/modes.js	2026-12-30 11:17:41
++++ b/gitview/modes.js	2026-12-30 11:30:11
 @@ -8,9 +8,11 @@
  //   log: the history · notes: the review notes
  
@@ -551,8 +618,12 @@ diff -ruN a/gitview/modes.js b/gitview/modes.js
      body: (v, t, focused) => filesBody(v, t, focused, v.work),
      under: (v, t) => (v.scope === "worktree" && v.work
        ? commitBox(t, v.commitInput, v.typing, v.work.status.sections.some((s) => s.id === "staged"), v.commitRunning(), (cx) => v.commit(cx), v.width < 320)
-@@ -76,7 +110,11 @@
-       { caps: ["enter"], label: enterLabel, rank: 3, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
+@@ -73,10 +107,14 @@
+       { caps: ["j", "k"], label: "move", on: { j: down, down, k: up, up } },
+       { caps: ["s"], label: "stage", rank: 1, when: worktree, on: { s: (v, cx) => v.rowAction("stage", null, cx) } },
+       { caps: ["u"], label: "unstage", rank: 2, when: worktree, on: { u: (v, cx) => v.rowAction("unstage", null, cx) } },
+-      { caps: ["enter"], label: enterLabel, rank: 3, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
++      { caps: ["enter"], label: enterLabel, help: "open in nvim", rank: 3, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
        { caps: ["x"], label: "discard", rank: 4, when: worktree, on: { x: (v, cx) => v.rowAction("discard", null, cx) } },
        { caps: ["c"], label: "commit", rank: 5, when: worktree, on: { c: (v) => worktree(v) && v.commitInput.focus() } },
 -      { caps: ["l"], label: "history", rank: 6, on: { l: (v, cx) => openLog(v, cx) } },
@@ -573,10 +644,12 @@ diff -ruN a/gitview/modes.js b/gitview/modes.js
      },
      header: (v, t) => {
        const c = v.commitFiles;
-@@ -104,6 +142,8 @@
+@@ -103,7 +141,9 @@
+     body: (v, t, focused) => filesBody(v, t, focused, v.commitFiles),
      keys: [
        { caps: ["j", "k"], label: "move", on: { j: down, down, k: up, up } },
-       { caps: ["enter"], label: enterLabel, rank: 1, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
+-      { caps: ["enter"], label: enterLabel, rank: 1, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
++      { caps: ["enter"], label: enterLabel, help: "open in nvim", rank: 1, on: { enter: (v, cx) => v.enter(cx), e: (v, cx) => v.enter(cx) } },
 +      { caps: ["l"], label: "diff", rank: 0.7, on: { l: (v, cx) => v.choose(cx) } },
 +      { caps: ["v"], label: "show / hide the diff pane (⌘J anywhere)", when: (v) => v.place.opensDiffPane, on: { v: (v, cx) => v.togglePane(cx) } },
        { caps: ["t"], label: "tree", rank: 2, on: { t: (v, cx) => v.toggleTree(cx) } },
@@ -625,13 +698,13 @@ diff -ruN a/gitview/modes.js b/gitview/modes.js
 +      { caps: ["enter"], label: "files", rank: 1, on: { enter: (v, cx) => openCommit(v, v.history.current(), cx), right: (v, cx) => openCommit(v, v.history.current(), cx), l: (v, cx) => openCommit(v, v.history.current(), cx) } },
 +      { caps: ["/"], label: "search", rank: 2, on: { "/": (v, cx) => startSearch(v, cx) } },
 +      { caps: ["w"], label: "branch / all", rank: 3, on: { w: (v, cx) => toggleLogFilter(v, cx) } },
-+      { caps: ["escape"], label: (v) => (v.history?.query ? "end search" : "back"), rank: 4, on: { escape: (v, cx) => (v.history.query ? endSearch(v) : v.setMode("files", cx)), h: back("files"), left: back("files"), L: back("files") } },
++      { caps: ["escape"], label: (v) => (v.history?.query ? "end search" : "back"), help: "back", rank: 4, on: { escape: (v, cx) => (v.history.query ? endSearch(v) : v.setMode("files", cx)), h: back("files"), left: back("files"), L: back("files") } },
      ],
    },
    notes: {
 diff -ruN a/gitview/notesview.js b/gitview/notesview.js
 --- a/gitview/notesview.js	2026-12-30 10:26:09
-+++ b/gitview/notesview.js	2026-12-30 11:17:41
++++ b/gitview/notesview.js	2026-12-30 11:30:11
 @@ -3,6 +3,7 @@
  
  import { div } from "gpui-kit";
@@ -651,7 +724,7 @@ diff -ruN a/gitview/notesview.js b/gitview/notesview.js
      .when(tools, (e) => e.child(iconButton(t, `note-del-${n.id}`, "x", "Delete note (d)", (cx) => ctx.onDelete(n, cx))));
 diff -ruN a/gitview/search.js b/gitview/search.js
 --- a/gitview/search.js	2026-12-30 10:26:09
-+++ b/gitview/search.js	2026-12-30 11:17:41
++++ b/gitview/search.js	2026-12-30 11:30:11
 @@ -0,0 +1,56 @@
 +// The search (`/`) of the list's views: the history's commits and the
 +// changed files. What's searched (`s`: History, FileList) holds `query` and
@@ -711,7 +784,7 @@ diff -ruN a/gitview/search.js b/gitview/search.js
 +}
 diff -ruN a/gitview/shared.js b/gitview/shared.js
 --- a/gitview/shared.js	2026-12-30 10:26:09
-+++ b/gitview/shared.js	2026-12-30 11:17:41
++++ b/gitview/shared.js	2026-12-30 11:30:11
 @@ -156,6 +156,9 @@
  
  export const vimOn = () => shared("gitview.vim") === true;
@@ -972,9 +1045,38 @@ diff -ruN a/gitview-diff/diffview.js b/gitview-diff/diffview.js
              // A span tinted like its row is painted once: twice would stack the
              // translucent tint (darker boxes behind the text).
              const own = Boolean(bg) && !selected && bg !== row.bg;
+diff -ruN a/gitview-diff/keymap.js b/gitview-diff/keymap.js
+--- a/gitview-diff/keymap.js	2026-12-30 10:26:09
++++ b/gitview-diff/keymap.js	2026-12-30 11:28:06
+@@ -11,7 +11,7 @@
+ // the chip and the card's line when it doesn't apply now; `label` may be
+ // `label(v)` (Enter's says the editor it starts).
+ 
+-import { closeOverlay, openOverlay, setShared, shared } from "herdr";
++import { checking, closeOverlay, openOverlay, setShared, shared } from "herdr";
+ 
+ // The run for key `k` in the first table that has it, or null.
+ export function actionFor(tables, k) {
+@@ -34,6 +34,16 @@
+ // keys: [{caps, label}]}].
+ export function cardOf(groups, v) {
+   return groups.map(({ title, table }) => ({ title, keys: table.filter((e) => !e.when || e.when(v)).map((e) => ({ caps: e.caps, label: labelOf(e, v) })) }));
++}
++
++// Local patch: every key, whatever applies now, for the all-keys popup (mod
++// help-all), saved as shared `key`. `help`: an entry's words there, when its
++// label depends on the moment. A key without a run of its own is a hint: left out
++// unless its table is all hints (`vim`).
++export function saveKeys(key, groups) {
++  if (checking()) return;
++  const all = groups.map(({ title, table, vim }) => ({ title, keys: table.filter((e) => vim || Object.keys(e.on).length).map((e) => ({ caps: e.caps, label: e.help ?? e.label })) }));
++  if (JSON.stringify(shared(key)) !== JSON.stringify(all)) setShared(key, all);
+ }
+ 
+ // The keys card (mod gitview-keys, a dialog): opens it, or closes it when
 diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
 --- a/gitview-diff/main.js	2026-12-30 10:26:09
-+++ b/gitview-diff/main.js	2026-12-30 11:17:17
++++ b/gitview-diff/main.js	2026-12-30 11:28:24
 @@ -10,7 +10,8 @@
  // saves, esc cancels); on a note's lines e rewrites it and d deletes it;
  // enter opens nvim at the cursor (on a fold: unfolds); s/u/x stage,
@@ -994,7 +1096,16 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
  import { diffPane } from "./layout.js";
  import { Flash, Loads, commandLoop, debounced, keyEvent, keyName, takeKeyboard } from "./modkit.js";
  import { panePlacement } from "./placement.js";
-@@ -52,14 +53,16 @@
+@@ -31,7 +32,7 @@
+ import { Scroller } from "./scroller.js";
+ import { unzoom } from "./zoom.js";
+ import { diffHeader, footer } from "./chrome.js";
+-import { actionFor, chipsOf, toggleKeys } from "./keymap.js";
++import { actionFor, chipsOf, saveKeys, toggleKeys } from "./keymap.js";
+ import { loadPreview, previewBody, previewKind } from "./preview.js";
+ import * as diffs from "./diffview.js";
+ import { VIM_KEYS, Vim } from "./vim.js";
+@@ -52,17 +53,19 @@
  // The pane's keys (keymap.js): the handling, the footer's keycaps and the
  // keys card.
  const KEYS = [
@@ -1008,11 +1119,15 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    { caps: ["s"], label: "stage", rank: 1, on: { s: (v, cx) => v.act("stage", cx) } },
    { caps: ["u"], label: "unstage", rank: 2, on: { u: (v, cx) => v.act("unstage", cx) } },
    { caps: ["m"], label: "diff / preview", rank: 4, when: (v) => Boolean(previewKind(v.view)), on: { m: (v, cx) => v.togglePreview(cx) } },
-+  { caps: ["t"], label: () => (splitOn() ? "unified" : "side by side"), rank: 4.2, when: diffShown, on: { t: inDiff((v) => v.toggleSplit()) } },
-+  { caps: ["="], label: (v) => (v.unfold ? "fold" : "unfold"), rank: 4.4, when: diffShown, on: { "=": inDiff((v, cx) => v.toggleFolds(cx)) } },
++  { caps: ["t"], label: () => (splitOn() ? "unified" : "side by side"), help: "unified / side by side", rank: 4.2, when: diffShown, on: { t: inDiff((v) => v.toggleSplit()) } },
++  { caps: ["="], label: (v) => (v.unfold ? "fold" : "unfold"), help: "fold / unfold the unchanged lines", rank: 4.4, when: diffShown, on: { "=": inDiff((v, cx) => v.toggleFolds(cx)) } },
    { caps: ["v"], label: "select", rank: 5, when: diffShown, on: { v: inDiff((v) => { v.anchor = v.anchor === null ? v.cursor : null; }) } },
    { caps: ["a"], label: "note", rank: 6, when: diffShown, on: { a: inDiff((v) => v.annotate()) } },
-   { caps: ["enter"], label: (v) => editorLabel(v.view?.root, v.view?.on), rank: 3, on: { enter: (v, cx) => v.enterKey(cx) } },
+-  { caps: ["enter"], label: (v) => editorLabel(v.view?.root, v.view?.on), rank: 3, on: { enter: (v, cx) => v.enterKey(cx) } },
++  { caps: ["enter"], label: (v) => editorLabel(v.view?.root, v.view?.on), help: "open in nvim", rank: 3, on: { enter: (v, cx) => v.enterKey(cx) } },
+   { caps: ["e"], label: "edit the note (else: the editor)", on: { e: (v, cx) => (v.editNote() ? null : v.edit(null, cx)) } },
+   { caps: ["d"], label: "delete the note", when: diffShown, on: { d: inDiff((v) => v.deleteNote()) } },
+   { caps: ["J", "K"], label: "next / previous file", rank: 7, on: { J: (v, cx) => v.nextFile(1, cx), K: (v, cx) => v.nextFile(-1, cx) } },
 @@ -71,6 +74,7 @@
    { caps: ["r"], label: "reload", on: { r: (v, cx) => v.reload(cx) } },
    { caps: ["escape"], label: "clear the selection", on: { escape: (v) => { v.anchor = null; } } },
@@ -1021,7 +1136,15 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    { caps: ["?"], label: "all keys", on: { "?": (v) => toggleKeys("gitview: the diff pane", [{ title: "Diff pane", table: KEYS }, ...(vimOn() ? [{ title: "Vim motions (diff pane only; V: off)", table: VIM_KEYS }] : [])], v) } },
  ];
  const NOTE_KEYS = [{ caps: ["enter"], label: "save the note", rank: 1, on: {} }, { caps: ["escape"], label: "cancel", rank: 2, on: {} }];
-@@ -95,6 +99,7 @@
+@@ -82,6 +86,7 @@
+       return { tab, space: spaces().find((s) => s.tabs.some((t) => t.id === tab))?.id ?? null };
+     }, () => ({ ...this.traceFields(), loads: this.loads.names(), cursor: this.cursor, error: this.diff?.error ?? null }));
+     this.tr.start(cx);
++    saveKeys("help.gitview-diff", [{ title: "gitview: the diff pane", table: KEYS }, { title: "gitview: the diff pane, vim motions", table: VIM_KEYS, vim: true }]);
+     this.place = panePlacement(props()); // props(): read here only (placement.js)
+     this.handle = cx.focus_handle();
+     this.scroll = new Scroller("gitview-diff-rows", { horizontal: true });
+@@ -95,6 +100,7 @@
      this.diff = EMPTY;
      this.cursor = 0;
      this.anchor = null;
@@ -1029,7 +1152,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
      this.vim = new Vim();
      this.vimWas = vimOn(); // the switch as the last key saw it (a flip elsewhere drops what's pending)
      this.dragging = false;
-@@ -336,7 +341,7 @@
+@@ -336,7 +342,7 @@
  
    // How far row i is below the top of the view (px), null when not drawn.
    rowOffset(i) {
@@ -1038,7 +1161,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
      return at >= 0 && this.scroll.offsets[at] !== undefined ? this.scroll.offsets[at] - this.scroll.top : null;
    }
  
-@@ -378,6 +383,34 @@
+@@ -378,6 +384,34 @@
      this.publishCursor();
    }
  
@@ -1073,7 +1196,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    // h/l and ←/→: scroll the rows sideways by 4 columns a press (the cursor
    // stays on its line; only the view moves). on_key_down redraws after a
    // handled key, so this one doesn't notify.
-@@ -395,9 +428,15 @@
+@@ -395,9 +429,15 @@
    // The sideways content width, from the data: the widest row's display
    // columns plus room, at one column's width. Redraws when it changed.
    sizeContent(cx) {
@@ -1090,7 +1213,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    // One column's measured width (px), from the probe: on a font, size or
    // zoom change it re-sizes the content and redraws.
    setColumn(col, cx) {
-@@ -603,6 +642,12 @@
+@@ -603,6 +643,12 @@
      if (this.view) this.loadDiff(cx, { keep: true });
    }
  
@@ -1103,7 +1226,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
    command(command, cx) {
      const [what, ...rest] = command.split(":");
      if (command === "focus") takeKeyboard(this, cx);
-@@ -628,7 +673,8 @@
+@@ -628,7 +674,8 @@
  
    // ---- mouse ----------------------------------------------------------------
  
@@ -1113,7 +1236,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
      this.focusHere(cx);
      this.vim.reset();
      this.flash.clear();
-@@ -720,21 +766,21 @@
+@@ -720,21 +767,21 @@
      const notes = key && of ? notesForView(key, of).filter((n) => n.id !== this.pendingNote?.edit) : [];
      // The display rows and their heights only when what they're made of
      // changed (a render comes on every wheel tick and any shared write).
@@ -1139,7 +1262,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
        if (at >= 0) {
          this.scroll.top = this.scroll.offsets[at] - a.offset;
          this.scroll.clamp();
-@@ -744,12 +790,13 @@
+@@ -744,12 +791,13 @@
        // Rows and their display places now agree: scroll to the one asked for.
        const r = this.pendingReveal;
        this.pendingReveal = null;
@@ -1154,7 +1277,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
        relative: relativeOn(),
        selection: this.selection(),
        focused,
-@@ -759,7 +806,7 @@
+@@ -759,7 +807,7 @@
        // Sideways scrolling: how far the text is pushed left (the tint,
        // selection and cursor bar stay in the visible width).
        offsetX: this.scroll.left,
@@ -1163,7 +1286,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
        onMove: (i, cx) => this.over(i, cx),
        onDeleteNote: (n, cx) => { removeNotes(key, [n.id]); cx.notify(); },
      };
-@@ -780,7 +827,7 @@
+@@ -780,7 +828,7 @@
            .flex_col()
            .relative()
            .font_family(settings().font_family ?? "JetBrains Mono")
@@ -1172,7 +1295,7 @@ diff -ruN a/gitview-diff/main.js b/gitview-diff/main.js
            .child(this.scroll.view(t, (i) => diffs.renderRow(display[i], ctx)))
            .child(diffs.columnProbe((col, cx) => this.setColumn(col, cx)))
            .when(Boolean(this.diff.error || this.diff.empty || this.diff.binary), (e) =>
-@@ -817,6 +864,7 @@
+@@ -817,6 +865,7 @@
        .child(diffHeader(t, this.view, {
          loading: this.loads.shown(),
          onClose: this.place.closeButton ? () => this.closePane() : null,

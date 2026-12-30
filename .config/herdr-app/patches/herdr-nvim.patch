@@ -242,7 +242,7 @@ diff -ruN a/herdr-nvim/sync.js b/herdr-nvim/sync.js
        if (!terminal) terminal = (await this.toggle(at, "open", cx))?.terminal;
 diff -ruN a/herdr-nvim/tree-keys.js b/herdr-nvim/tree-keys.js
 --- a/herdr-nvim/tree-keys.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/tree-keys.js	2026-12-30 11:17:17
++++ b/herdr-nvim/tree-keys.js	2026-12-30 11:28:06
 @@ -8,13 +8,15 @@
  // keystroke (as GPUI names it, or the typed character) → action.
  
@@ -260,15 +260,27 @@ diff -ruN a/herdr-nvim/tree-keys.js b/herdr-nvim/tree-keys.js
    { group: "Navigate", label: "h  ←", md: "`h`, ←", what: "close the folder",
      recipe: "close the folder (the open one, else the row's) and stand on it", on: { h: "close", left: "close" } },
    { group: "Navigate", label: "/", md: "`/`", what: "find a file",
+@@ -71,6 +73,11 @@
+   }
+   if (treeKey) groups.find(([title]) => title === TREE_KEY_ROW.group)[1].push([treeKey, TREE_KEY_ROW.what]);
+   return groups;
++}
++
++// Local patch: the same list for the all-keys popup (mod help-all).
++export function helpAll(treeKey) {
++  return helpGroups(treeKey).map(([group, keys]) => ({ title: `files sidebar: ${group.toLowerCase()}`, keys: keys.map(([label, what]) => ({ caps: label.split(/\s+/), label: what })) }));
+ }
+ 
+ // RECIPE.md's table.
 diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
 --- a/herdr-nvim/tree-view.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/tree-view.js	2026-12-30 11:17:17
-@@ -8,10 +8,10 @@
++++ b/herdr-nvim/tree-view.js	2026-12-30 11:28:06
+@@ -8,14 +8,14 @@
  
  import { div, svg } from "gpui-kit";
  import { v_flex, h_flex, Scrollbar, VirtualListScrollHandle, v_virtual_list } from "gpui-base";
 -import { focused, home, layout, nextCommand, notify, readTextFile, run, setShared, shared, spaces, theme } from "herdr";
-+import { appHome, focused, home, layout, nextCommand, notify, readTextFile, run, setShared, shared, spaces, theme } from "herdr";
++import { appHome, checking, focused, home, layout, nextCommand, notify, readTextFile, run, setShared, shared, spaces, theme } from "herdr";
  import { previewKind } from "./preview.js";
  import { changesIn, nvim } from "./lib.js";
 -import { current, findFiles, fsOp, request, systemOpen, tabOf } from "./ops.js";
@@ -276,6 +288,11 @@ diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
  import { basename, canonical, child, dirname, inside, join, key, relative, same, tilde } from "./path.js";
  import { openDialog } from "./dialog.js";
  import { openKeyHelp } from "./keys-help.js";
+-import { ACTIONS } from "./tree-keys.js";
++import { ACTIONS, helpAll } from "./tree-keys.js";
+ import { goToTree, nvimPanes, panelState } from "./panel.js";
+ 
+ // The tree key when nvim hasn't said (an nvim from before tree_key): <leader>e
 @@ -30,6 +30,10 @@
  // `/` finds once typing pauses this long, one search at a time.
  const FIND_PAUSE_MS = 120;
@@ -287,7 +304,16 @@ diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
  // The focused tab. Its folder is its nvim's (`app-current`'s `tab_root`).
  function place() {
    const f = focused();
-@@ -70,6 +74,7 @@
+@@ -60,6 +64,8 @@
+     // is not A).
+     this.handover = new KeyboardHandover(this.handle, () => this.nvimFocusStamp());
+     this.revealed = shared("herdr-nvim.reveal")?.n ?? 0;
++    const help = helpAll(TREE_KEY.join(" "));
++    if (!checking() && JSON.stringify(shared("help.herdr-nvim")) !== JSON.stringify(help)) setShared("help.herdr-nvim", help);
+     cx.spawn(async (cx) => {
+       for (;;) {
+         const command = await nextCommand();
+@@ -70,6 +76,7 @@
            // before the tree knows nvim's file, picks it (else the first row).
            // With nvim's file outside the root no row is selected: the
            // keyboard lands on the first.
@@ -295,7 +321,7 @@ diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
            const keep = this.overlayOpen || this.pressing || this.nvimFile !== undefined;
            this.overlayOpen = this.pressing = false;
            if (this.selected < 0) this.selected = 0;
-@@ -78,6 +83,19 @@
+@@ -78,6 +85,19 @@
            this.readTreeKey();
            // Not awaited: the loop stays free for the next "focus".
            if (!keep) cx.spawn(async (cx) => this.revealCurrent(cx));
@@ -315,7 +341,7 @@ diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
          } else if (command === "click") {
            // e2e: a press, as GPUI makes it (a press on a tracked element
            // focuses it), then the tree's own mouse-down handler.
-@@ -373,6 +391,7 @@
+@@ -373,6 +393,7 @@
        await this.model.toggle(row.abs).catch((e) => notify({ title: "Cannot open folder", body: String(e), level: "error" }));
        return cx.notify();
      }
@@ -323,7 +349,7 @@ diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
      this.busy = true;
      cx.notify();
      // nvim can't show an image: the preview takes nvim's place instead (the
-@@ -462,12 +481,57 @@
+@@ -462,12 +483,57 @@
    // press that brings the keyboard here asks the app for it that way.
    pressed(cx) {
      const terminal = this.drawnFocused ? null : nvimPanes(this.place?.tab)[0];
@@ -382,7 +408,7 @@ diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
    // The tree key's presses, as the tab's nvim wrote them (with its leader).
    async readTreeKey() {
      const keys = (await this.nvimState()).tree_key;
-@@ -518,12 +582,13 @@
+@@ -518,12 +584,13 @@
        this.selected = Math.max(0, Math.min(rows.length - 1, to));
      };
      return {

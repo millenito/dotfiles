@@ -1,0 +1,82 @@
+--- a/main.js
++++ b/main.js
+@@ -3,9 +3,11 @@
+ 
+ import { View, div } from "gpui-kit";
+ import { v_flex, h_flex, InputState, Input } from "gpui-base";
+-import { keys, props, closeOverlay, theme, window } from "herdr";
++import { keys, props, closeOverlay, shared, theme, window } from "herdr";
++import { COMMANDS, matches, nameOf, searchable } from "./search.js";
+ 
+ const GROUPS = [
++  ["my shortcuts", { test: (action) => Boolean(nameOf(action)) }],
+   ["spaces", /^space\./],
+   ["tabs", /^tab\./],
+   ["panes", /^pane\./],
+@@ -61,7 +63,12 @@
+   }).join(", ");
+ }
+ 
++// The keys inside a sidebar or pane, as each mod saves them for this list:
++// [{title, keys: [{caps, label}]}].
++const INSIDE = ["help.herdr-nvim", "help.gitview", "help.gitview-diff"];
++
+ function label(action) {
++  if (nameOf(action)) return nameOf(action);
+   if (action.startsWith("send:")) return "type " + JSON.stringify(action.slice(5));
+   const [name, arg] = action.split(":");
+   const words = name.replace(/[._]/g, " ");
+@@ -71,7 +78,7 @@
+ export default class Help extends View {
+   init(_props, cx) {
+     this.filter = "";
+-    this.input = InputState.new({ placeholder: "Type to filter…" });
++    this.input = InputState.new({ placeholder: "Filter by name or key: stage, e, cmd shift e…" });
+     this.input.on("change", (_e, cx) => { this.filter = this.input.value(); cx.notify(); });
+     this.input.focus();
+     cx.timer.after(600, () => this.input.focus());
+@@ -80,15 +87,20 @@
+ 
+   render(cx) {
+     const t = theme();
+-    const f = this.filter.toLowerCase();
++    const f = this.filter;
+     const mac = window()?.platform === "macos";
+-    const all = keys().map((k) => ({ ...k, shortcut: formatShortcut(k.keys, mac) }))
+-      .filter((k) => !f || k.keys.toLowerCase().includes(f) || k.shortcut.toLowerCase().includes(f) || label(k.action).includes(f));
++    // Another layout's keys don't work in this one.
++    const all = keys().filter((k) => !k.section.startsWith("layout:") || k.section === `layout:${shared("layout")}`)
++      .map((k) => ({ ...k, shortcut: formatShortcut(k.keys, mac), what: label(k.action) }))
++      .filter((k) => matches(searchable(k.keys.split(" "), `${k.what} ${k.action}`), f));
+     const seen = new Set();
+     const groups = GROUPS.map(([name, re]) => {
+       const rows = all.filter((k) => !seen.has(k) && re.test(k.action) && (seen.add(k) || true));
+       return [name, rows];
+-    }).filter(([, rows]) => rows.length > 0);
++    });
++    for (const { title, keys: rows } of [...COMMANDS, ...INSIDE.flatMap((key) => shared(key) ?? [])])
++      groups.push([title, rows.filter((r) => matches(searchable(r.caps, `${title} ${r.caps.join(" ")} ${r.label}`), f)).map((r) => ({ shortcut: r.caps.join("  "), what: r.label, section: "global" }))]);
++    const found = groups.filter(([, rows]) => rows.length > 0);
+     return v_flex()
+       .id("help")
+       .track_focus(this.handle)
+@@ -117,8 +129,9 @@
+           .overflow_y_scrollbar()
+           .py(2)
+           .gap(10)
++          .when(!found.length, (el) => el.child(div().px(8).text_color(t.dim).child("No keybind found")))
+           .children(
+-            groups.map(([name, rows]) =>
++            found.map(([name, rows]) =>
+               v_flex()
+                 .gap(2)
+                 .child(div().text_size(11.5).font_medium().text_color(t.dim).child(name))
+@@ -130,7 +143,7 @@
+                       .rounded(7)
+                       .items_center()
+                       .child(div().w(190).text_color(t.accent).child(k.shortcut + (k.section !== "global" ? `  (${k.section})` : "")))
+-                      .child(div().text_color(t.foreground).child(label(k.action))),
++                      .child(div().text_color(t.foreground).child(k.what)),
+                   ),
+                 ),
+             ),

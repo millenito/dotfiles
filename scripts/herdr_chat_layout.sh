@@ -95,6 +95,16 @@ else
     echo "warning: herdr-preview is not installed: the Preview panel will not work" >&2
 fi
 
+# The all-keys popup (cmd-/, cmd-shift-/): a copy of Herdr's help with our names,
+# the sidebars' own keys (herdr-nvim.patch and gitview.patch save them) and a
+# search that knows keys. Its search has a test: node search.test.mjs.
+mkdir "$stage/help-all"
+cp "$app/mods/help/main.js" "$src"/patches/help-all/{mod.json,search.js} "$stage/help-all/"
+if ! patch -p1 -s -f -d "$stage/help-all" <"$src/patches/help-all/main.patch"; then
+    echo "warning: Herdr's help changed: cmd-/ keeps the last working popup" >&2
+    rm -rf "$stage/help-all"
+fi
+
 for m in nvim-chat-header chat-follow; do
     mkdir -p "$stage/$m/chat"
     cp "$src/mods/$m"/*.js* "$stage/$m/"
@@ -105,8 +115,9 @@ mkdir "$stage/nvim-chat-header/base"
 cp "$app/mods/herdr-nvim-header/main.js" "$stage/nvim-chat-header/base/"
 cp -R "$app/mods/herdr-nvim-header/gen" "$stage/nvim-chat-header/base/"
 
-for m in nvim-chat-header chat-follow sheet-tabs-preview; do herdr-app check "$stage/$m"; done
-for m in nvim-chat-header chat-follow sheet-tabs-preview; do
+for m in nvim-chat-header chat-follow sheet-tabs-preview help-all; do [ ! -d "$stage/$m" ] || herdr-app check "$stage/$m"; done
+for m in nvim-chat-header chat-follow sheet-tabs-preview help-all; do
+    [ -d "$stage/$m" ] || continue
     rm -rf "${app:?}/mods/$m"
     cp -R "$stage/$m" "$app/mods/$m"
 done
