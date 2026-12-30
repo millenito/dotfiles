@@ -102,16 +102,18 @@ if [ -f "$app/mods/preview/main.js" ]; then
             echo "warning: herdr-preview changed: no find in the Preview panel" >&2
         fi
     fi
-    # Find in .html pages is in its web view app: built again once, with our patch.
-    web="$HOME/Applications/Herdr Preview Web.app"
-    if [ -d "$web" ] && ! grep -aq herdrFind "$web/Contents/MacOS/HerdrPreviewWeb"; then
+    # Its two apps, built again once with our patches: find in .html pages (Web), and
+    # .md links that open in the panel when Logitech's mouse software is in front (Links).
+    web="$HOME/Applications/Herdr Preview Web.app" links="$HOME/Applications/Herdr Preview Links.app"
+    if [ -d "$web" ] && [ -d "$links" ] && ! { grep -aq herdrFind "$web/Contents/MacOS/HerdrPreviewWeb" && grep -aq com.logi.pluginservice "$links/Contents/MacOS/HerdrPreviewLinks"; }; then
         cp -R "$HOME/.local/share/herdr-preview/native" "$stage/native"
-        if patch -p1 -s -f -d "$stage/native/web" <"$src/patches/preview-web.patch" && "$stage/native/build.sh" "$stage/apps" >/dev/null; then
+        if patch -p1 -s -f -d "$stage/native/web" <"$src/patches/preview-web.patch" && patch -p1 -s -f -d "$stage/native/links" <"$src/patches/preview-links.patch" && "$stage/native/build.sh" "$stage/apps" >/dev/null; then
             pkill -x HerdrPreviewWeb || true # the preview mod starts the new one
-            rm -rf "$web"
-            mv "$stage/apps/Herdr Preview Web.app" "$web"
+            rm -rf "$web" "$links"
+            mv "$stage/apps/"*.app "$HOME/Applications/"
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$web" "$links"
         else
-            echo "warning: herdr-preview's web view changed: no find in .html pages" >&2
+            echo "warning: herdr-preview's apps changed: no find in .html pages, and .md links may open outside Herdr" >&2
         fi
     fi
 else

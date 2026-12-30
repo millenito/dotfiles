@@ -1,0 +1,42 @@
+diff -ruN a/main.swift b/main.swift
+--- a/main.swift	2026-12-30 18:24:11
++++ b/main.swift	2026-12-30 18:24:11
+@@ -120,6 +120,16 @@
+ 
+ // MARK: - Opening files
+ 
++/// Local patch: whether an open came from Herdr. Logitech's mouse software can be the app in
++/// front for the moment of a click, and so can this app while it's still up from the last one:
++/// then it's as for the last file, or Herdr's when there was none.
++func fromHerdr(front: String, herdrRuns: Bool, last: Bool?) -> Bool {
++    if front == herdrBundleID { return true }
++    guard herdrRuns else { return false }
++    if front == selfBundleID { return last ?? true }
++    return front == "com.logi.pluginservice"
++}
++
+ /// Runs `herdr-preview <file>`, which shows the file in the Herdr app's Preview panel.
+ func preview(_ url: URL) -> Bool {
+     let cli = loadSettings().cli ?? home + "/.local/bin/herdr-preview"
+@@ -148,6 +158,7 @@
+ 
+ final class AppDelegate: NSObject, NSApplicationDelegate {
+     private var quit: DispatchWorkItem?
++    private var last: Bool?
+ 
+     // Stay only as long as there is work: quit a moment after the last open.
+     private func scheduleQuit() {
+@@ -161,9 +172,12 @@
+ 
+     func application(_ application: NSApplication, open urls: [URL]) {
+         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "none"
++        let herdrRuns = !NSRunningApplication.runningApplications(withBundleIdentifier: herdrBundleID).isEmpty
++        let ours = fromHerdr(front: front, herdrRuns: herdrRuns, last: last)
++        last = ours
+         var passOn: [URL] = []
+         for url in urls {
+-            if front == herdrBundleID, url.isFileURL, preview(url) {
++            if ours, url.isFileURL, preview(url) {
+                 log("panel front=\(front) \(url.path)")
+             } else {
+                 passOn.append(url)
