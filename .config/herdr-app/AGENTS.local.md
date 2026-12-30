@@ -9,7 +9,8 @@ That repo is public: no work names, paths or secrets in it.
 - `layouts/millenito.json` is the layout in use. It is a copy: edit it in `$DOT`,
   then run `~/dotfiles/scripts/herdr_chat_layout.sh`.
 - Built by that script, so edits here are lost: `sheet-tabs-preview` (from Herdr's
-  `sheet-tabs`), `help-all` (from `help`), `nvim-chat-header`, `chat-follow`.
+  `sheet-tabs`), `help-all` (from `help`), `side-lists` (from `sheet-side`: the
+  Spaces and Agents lists with keys), `nvim-chat-header`, `chat-follow`.
 - `redline-tab` is built by `~/dotfiles/scripts/herdr_redline_tab.sh`.
 
 ## Other people's mods, patched

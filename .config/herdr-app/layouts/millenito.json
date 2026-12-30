@@ -234,7 +234,7 @@
               "id": "spaces",
               "type": "block",
               "content": {
-                "mod": "sheet-side",
+                "mod": "side-lists",
                 "props": {
                   "part": "spaces"
                 }
@@ -248,7 +248,7 @@
               "id": "agents",
               "type": "block",
               "content": {
-                "mod": "sheet-side",
+                "mod": "side-lists",
                 "props": {
                   "part": "agents"
                 }

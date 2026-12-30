@@ -18,7 +18,7 @@ const NAMES = {
   "layout.toggle:preview-panel": "Preview panel: open / close",
   "mod.open:help-all": "All keybinds (this list)",
   "tui-keys.prefix": "TUI prefix, then a TUI key",
-  "tui-keys.left": "Go left (vim splits, then panes)",
+  "tui-keys.left": "Go left (vim splits, panes, then the spaces and agents lists)",
   "tui-keys.down": "Go down (vim splits, then panes)",
   "tui-keys.up": "Go up (vim splits, then panes)",
   "tui-keys.right": "Go right (vim splits, then panes)",
@@ -29,6 +29,16 @@ export const nameOf = (action) => NAMES[action] ?? null;
 export const COMMANDS = [{ title: "run in a terminal", keys: [
   { caps: ["herdr-preview <file or URL>"], label: "Show it in the Preview panel" },
   { caps: ["mdp <file>"], label: "The same: a shorter herdr-preview" },
+] }, { title: "spaces and agents lists (ctrl-h from the left pane)", keys: [
+  { caps: ["j", "k", "↓", "↑"], label: "Move" },
+  { caps: ["g", "G"], label: "First / last" },
+  { caps: ["l", "⏎", "→"], label: "Go to the space or agent" },
+  { caps: ["a"], label: "Spaces: new" },
+  { caps: ["r"], label: "Spaces: rename" },
+  { caps: ["d"], label: "Spaces: close (asks first)" },
+  { caps: ["z", "="], label: "Agents: show / hide the idle ones" },
+  { caps: ["q", "Esc"], label: "Back to the panes" },
+  { caps: ["?"], label: "All keybinds" },
 ] }];
 
 const MODS = {

@@ -105,6 +105,17 @@ if ! patch -p1 -s -f -d "$stage/help-all" <"$src/patches/help-all/main.patch"; t
     rm -rf "$stage/help-all"
 fi
 
+# The sidebar's Spaces and Agents lists with a keyboard (ctrl-hjkl): Herdr's
+# sheet-side under our main.js. Only the lists: its other parts can't take keys.
+mkdir "$stage/side-lists"
+cp "$app"/mods/sheet-side/{agents,menus,sidebar,spaces}.js "$stage/side-lists/"
+cp "$app/mods/sheet-side/main.js" "$stage/side-lists/side.js"
+cp "$src"/mods/side-lists/{main.js,mod.json} "$stage/side-lists/"
+perl -pi -e '
+    s/\.children\(spaceRows\)/.children(this.track(spaceRows))/;
+    s/(\.mode\("hover"\))(\.children\()(this\.agents\.rows\(t, narrow\))\)/$1.track_scroll(this.scroll)$2this.track($3))/' "$stage/side-lists/side.js"
+[ "$(grep -c 'this\.track(' "$stage/side-lists/side.js")" = 2 ] || echo "warning: Herdr's sidebar changed: the Spaces and Agents lists may not scroll to the cursor" >&2
+
 for m in nvim-chat-header chat-follow; do
     mkdir -p "$stage/$m/chat"
     cp "$src/mods/$m"/*.js* "$stage/$m/"
@@ -115,8 +126,8 @@ mkdir "$stage/nvim-chat-header/base"
 cp "$app/mods/herdr-nvim-header/main.js" "$stage/nvim-chat-header/base/"
 cp -R "$app/mods/herdr-nvim-header/gen" "$stage/nvim-chat-header/base/"
 
-for m in nvim-chat-header chat-follow sheet-tabs-preview help-all; do [ ! -d "$stage/$m" ] || herdr-app check "$stage/$m"; done
-for m in nvim-chat-header chat-follow sheet-tabs-preview help-all; do
+for m in nvim-chat-header chat-follow sheet-tabs-preview help-all side-lists; do [ ! -d "$stage/$m" ] || herdr-app check "$stage/$m"; done
+for m in nvim-chat-header chat-follow sheet-tabs-preview help-all side-lists; do
     [ -d "$stage/$m" ] || continue
     rm -rf "${app:?}/mods/$m"
     cp -R "$stage/$m" "$app/mods/$m"

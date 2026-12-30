@@ -4,7 +4,7 @@
 // If it is ever gone: herdr-app do mod.open --name tui-keys
 import { View, div } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, checking, closeOverlay, focused, nextCommand, openOverlay, panes, props, run, setWindowTitle, spaces, theme } from "herdr";
+import { agents, checking, closeOverlay, focused, nextCommand, openOverlay, panes, props, run, setWindowTitle, shared, spaces, theme } from "herdr";
 import { KEYS, RESIZE, chord, isVim } from "./keymap.js";
 
 const GO = { left: "ctrl-h", down: "ctrl-j", up: "ctrl-k", right: "ctrl-l" };
@@ -33,7 +33,9 @@ export default class TuiKeys extends View {
       this.popup = openOverlay({ mod: "tui-keys", kind: "popup", at: "top", offset: 40, width: 260, height: 40, props: { role: "prefix", last: this.previous ?? null } });
     } else if (GO[name]) {
       const pane = panes().find((p) => p.focused);
-      if (pane?.terminal && isVim(pane.program?.key)) run("terminal.send_key", { keys: GO[name], terminal: pane.terminal });
+      // The sidebar's lists (mods/side-lists) say when they hold the keyboard.
+      const inList = ["spaces", "agents"].some((part) => shared(`side-lists.${part}`) === shared("layout"));
+      if (!inList && pane?.terminal && isVim(pane.program?.key)) run("terminal.send_key", { keys: GO[name], terminal: pane.terminal });
       else run("pane.go", { direction: name });
     }
   }
