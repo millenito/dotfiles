@@ -1,6 +1,6 @@
 diff -ruN a/herdr-nvim/follow.lua b/herdr-nvim/follow.lua
 --- a/herdr-nvim/follow.lua	1970-01-01 07:00:00
-+++ b/herdr-nvim/follow.lua	2026-12-30 11:01:43
++++ b/herdr-nvim/follow.lua	2026-12-30 18:17:40
 @@ -0,0 +1,72 @@
 +-- Local patch: a file shown while the tree's selection moves (tree-view.js
 +-- `follow file`). Its text goes in one scratch buffer, with syntax colours but
@@ -74,45 +74,9 @@ diff -ruN a/herdr-nvim/follow.lua b/herdr-nvim/follow.lua
 +  vim.cmd("redraw")
 +  return 1
 +end
-diff -ruN a/herdr-nvim/jsconfig.json b/herdr-nvim/jsconfig.json
---- a/herdr-nvim/jsconfig.json	1970-01-01 07:00:00
-+++ b/herdr-nvim/jsconfig.json	2026-12-30 10:36:15
-@@ -0,0 +1,32 @@
-+{
-+  "// why": [
-+    "Written once by gpui-shell, then yours: an existing jsconfig.json or",
-+    "tsconfig.json is never replaced, and this file is not rewritten.",
-+    "",
-+    "`moduleResolution` is how a bare specifier is answered. Left to be",
-+    "inferred it can still land on the resolution that never looks in",
-+    "node_modules, and a Git dependency the runtime resolves fine is",
-+    "underlined as a module the editor cannot find.",
-+    "",
-+    "`lib` decides which globals exist. The default hands a script the",
-+    "browser's — a `console`, a `localStorage`, a `Window` this runtime does",
-+    "not have — and their declarations collide with the ones gpui-kit.d.ts makes,",
-+    "so the file describing the API is itself reported as the error.",
-+    "",
-+    "`strictNullChecks` is off, and this one is the runtime's shape rather than",
-+    "a preference. A view assigns its state in `init`, which TypeScript cannot",
-+    "see as definite assignment the way it sees a constructor, so every field",
-+    "would read as possibly-undefined and every use would want a `?.` that",
-+    "means nothing at run time. Turning it on would buy noise, not safety."
-+  ],
-+  "compilerOptions": {
-+    "target": "ES2022",
-+    "module": "ES2022",
-+    "moduleResolution": "bundler",
-+    "lib": ["ES2022"],
-+    "checkJs": true,
-+    "strict": true,
-+    "strictNullChecks": false,
-+    "noEmit": true
-+  }
-+}
 diff -ruN a/herdr-nvim/ops.js b/herdr-nvim/ops.js
---- a/herdr-nvim/ops.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/ops.js	2026-12-30 10:57:51
+--- a/herdr-nvim/ops.js	2026-12-30 18:17:40
++++ b/herdr-nvim/ops.js	2026-12-30 18:17:40
 @@ -89,6 +89,14 @@
    return (await appConfig()).tree;
  }
@@ -128,9 +92,84 @@ diff -ruN a/herdr-nvim/ops.js b/herdr-nvim/ops.js
  // The system's opener for each platform. The mods run no other program but
  // herdr-nvim and git (js-checks holds them to it).
  const OPENERS = { windows: "explorer.exe", linux: "xdg-open", macos: "open" };
+diff -ruN a/herdr-nvim/preview.js b/herdr-nvim/preview.js
+--- a/herdr-nvim/preview.js	2026-12-30 18:17:40
++++ b/herdr-nvim/preview.js	2026-12-30 18:17:40
+@@ -13,9 +13,10 @@
+ // and of the rest the newest CACHE_KEEP.
+ 
+ import { div, image } from "gpui-kit";
+-import { v_flex, TextView } from "gpui-base";
+-import { appHome, exec, panes, settings, setShared, shared, theme } from "herdr";
++import { h_flex, v_flex, TextView } from "gpui-base";
++import { appHome, exec, nextCommand, panes, settings, setShared, shared, theme } from "herdr";
+ import * as fs from "fs/promises";
++import { Find } from "./find.js";
+ import { changesIn } from "./lib.js";
+ import { drawMermaid, modeOf, pngSize, splitMermaid } from "./mermaid.js";
+ import { bin, canonical, dirname, same } from "./path.js";
+@@ -184,6 +185,15 @@
+     // {width, height} or {error}. A reload keeps those it still shows.
+     this.drawn = new Map();
+     this.wake = null;
++    // Local patch: find in it (find.js).
++    this.find = new Find(cx);
++    // Made in the focused pane's place, it has the keyboard without a "focus".
++    cx.timer.after(100, () => {
++      if (panes().some((p) => p.focused && p.tab === this.tab && p.terminal === null && p.mod === "herdr-nvim")) this.find.handle.focus();
++    });
++    cx.spawn(async (cx) => {
++      while (!this.closed) if ((await nextCommand()) === "focus") { this.find.handle.focus(); cx.notify(); }
++    });
+     setShared(SHOWN, withTab(shared(SHOWN), this.tab, this.file));
+     cx.spawn(async (cx) => {
+       // A changed path of the folder's root means "anything may have changed".
+@@ -260,21 +270,17 @@
+       const w = room ? Math.min(d.width, room) : d.width;
+       return div().py(6).child(image(`${CACHE}/${name}`).w(w).h((d.height * w) / d.width));
+     };
+-    return v_flex()
+-      .id("herdr-nvim-preview-parts")
++    return div()
+       .flex_1()
+       .min_h(0)
+       .w_full()
+-      .px(PAD_X)
+-      .py(12)
+-      .overflow_y_scrollbar()
+       .on_size_change((size, cx) => {
+         if (size.width !== this.width) {
+           this.width = size.width;
+           cx.notify();
+         }
+       })
+-      .children(s.parts.map((p, i) => (p.names ? diagramOf(p, i) : markdown(`herdr-nvim-preview-${i}`, p.md))));
++      .child(this.find.page(s.parts.map((p, i) => (p.names ? () => diagramOf(p, i) : p.md)), markdown, "herdr-nvim-preview", { px: PAD_X, py: 12 }));
+   }
+ 
+   render() {
+@@ -293,13 +299,17 @@
+           ? div().flex_1().min_h(0).w_full().p(14).child(image(`${CACHE}/${s.name}`).size_full())
+           : s.parts
+             ? this.parts(s, t)
+-            : markdown("herdr-nvim-preview", s.text).scrollable(true).flex_1().min_h(0).px(PAD_X).py(12);
++            : div().flex_1().min_h(0).w_full().child(this.find.page([s.text], markdown, "herdr-nvim-preview", { px: PAD_X, py: 12 }));
+     return v_flex()
+       .id("herdr-nvim-preview")
++      .track_focus(this.find.handle)
++      .on_key_down((e, cx) => { if (s?.kind === "markdown") this.find.key(e, cx); })
+       .size_full()
+       .bg(t.background)
+       .text_size(textSize())
+       .text_color(t.foreground)
++      .when(this.find.open, (el) => el.child(h_flex().flex_none().px(PAD_X).py(6)
++        .border_b(1).border_color(t.border).child(this.find.bar(t))))
+       .child(body);
+   }
+ }
 diff -ruN a/herdr-nvim/sync-rule.js b/herdr-nvim/sync-rule.js
---- a/herdr-nvim/sync-rule.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/sync-rule.js	2026-12-30 10:36:14
+--- a/herdr-nvim/sync-rule.js	2026-12-30 18:17:40
++++ b/herdr-nvim/sync-rule.js	2026-12-30 18:17:40
 @@ -11,7 +11,8 @@
  export function wanted(cur, prev, { native, local, kept, hidByTreeKey }) {
    const followTab = (kept) => {
@@ -151,8 +190,8 @@ diff -ruN a/herdr-nvim/sync-rule.js b/herdr-nvim/sync-rule.js
    if (prev.files !== cur.files) {
      if (hidByTreeKey) return { kept: true };
 diff -ruN a/herdr-nvim/sync.js b/herdr-nvim/sync.js
---- a/herdr-nvim/sync.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/sync.js	2026-12-30 10:57:51
+--- a/herdr-nvim/sync.js	2026-12-30 18:17:40
++++ b/herdr-nvim/sync.js	2026-12-30 18:17:40
 @@ -7,8 +7,9 @@
  // - the shown tab changed (a tab or space switch, or the first look): the
  //   panel follows the tab, open where the tab has its nvim pane, closed where
@@ -241,8 +280,8 @@ diff -ruN a/herdr-nvim/sync.js b/herdr-nvim/sync.js
        }
        if (!terminal) terminal = (await this.toggle(at, "open", cx))?.terminal;
 diff -ruN a/herdr-nvim/tree-keys.js b/herdr-nvim/tree-keys.js
---- a/herdr-nvim/tree-keys.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/tree-keys.js	2026-12-30 11:28:06
+--- a/herdr-nvim/tree-keys.js	2026-12-30 18:17:40
++++ b/herdr-nvim/tree-keys.js	2026-12-30 18:17:40
 @@ -8,13 +8,15 @@
  // keystroke (as GPUI names it, or the typed character) → action.
  
@@ -273,8 +312,8 @@ diff -ruN a/herdr-nvim/tree-keys.js b/herdr-nvim/tree-keys.js
  
  // RECIPE.md's table.
 diff -ruN a/herdr-nvim/tree-view.js b/herdr-nvim/tree-view.js
---- a/herdr-nvim/tree-view.js	2026-12-30 10:36:14
-+++ b/herdr-nvim/tree-view.js	2026-12-30 17:01:40
+--- a/herdr-nvim/tree-view.js	2026-12-30 18:17:40
++++ b/herdr-nvim/tree-view.js	2026-12-30 18:17:40
 @@ -8,14 +8,14 @@
  
  import { div, svg } from "gpui-kit";

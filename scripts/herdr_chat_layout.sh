@@ -44,6 +44,8 @@ if ! patch -R -p2 -s -f --dry-run -d "$gen" <"$src/patches/herdr-nvim.patch" >/d
         echo "warning: herdr-nvim changed: its Files sidebar still opens nvim by itself" >&2
     fi
 fi
+# Its preview, and herdr-preview's below, find text with the same code.
+cp "$src"/patches/find/{find,match}.js "$gen/"
 
 # herdr-artifacts (github.com/jmoyers/herdr-artifacts, its artifacts/ folder copied
 # to mods/artifacts; its Claude hooks are not needed) misses artifacts made through
@@ -91,6 +93,27 @@ if [ -f "$app/mods/preview/main.js" ]; then
         s/right: padH \+ \(files/right: padH + (findNode(root, "sheet-right-margin")?.size?.px ?? 0) + (files/;
         s/\(body\?\.gap \?\? 0\)/(body?.gap ?? findNode(root, "sheet")?.divider?.width ?? 0)/' "$app/mods/preview/main.js"
     grep -q 'sheet-right-margin.*"sheet")' "$app/mods/preview/main.js" || echo "warning: herdr-preview changed: its web view will be a few pixels off" >&2
+    # Find (/ and cmd-f), and ctrl-hjkl into the panel.
+    cp "$src"/patches/find/{find,match}.js "$app/mods/preview/"
+    if ! patch -R -p1 -s -f --dry-run -d "$app/mods/preview" <"$src/patches/preview.patch" >/dev/null 2>&1; then
+        if patch -p1 -s -f --dry-run -d "$app/mods/preview" <"$src/patches/preview.patch" >/dev/null 2>&1; then
+            patch -p1 -s -d "$app/mods/preview" <"$src/patches/preview.patch"
+        else
+            echo "warning: herdr-preview changed: no find in the Preview panel" >&2
+        fi
+    fi
+    # Find in .html pages is in its web view app: built again once, with our patch.
+    web="$HOME/Applications/Herdr Preview Web.app"
+    if [ -d "$web" ] && ! grep -aq herdrFind "$web/Contents/MacOS/HerdrPreviewWeb"; then
+        cp -R "$HOME/.local/share/herdr-preview/native" "$stage/native"
+        if patch -p1 -s -f -d "$stage/native/web" <"$src/patches/preview-web.patch" && "$stage/native/build.sh" "$stage/apps" >/dev/null; then
+            pkill -x HerdrPreviewWeb || true # the preview mod starts the new one
+            rm -rf "$web"
+            mv "$stage/apps/Herdr Preview Web.app" "$web"
+        else
+            echo "warning: herdr-preview's web view changed: no find in .html pages" >&2
+        fi
+    fi
 else
     echo "warning: herdr-preview is not installed: the Preview panel will not work" >&2
 fi

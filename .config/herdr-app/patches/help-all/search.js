@@ -39,6 +39,11 @@ export const COMMANDS = [{ title: "run in a terminal", keys: [
   { caps: ["z", "="], label: "Agents: show / hide the idle ones" },
   { caps: ["q", "Esc"], label: "Back to the panes" },
   { caps: ["?"], label: "All keybinds" },
+] }, { title: "previews: the panel, and nvim's (ctrl-l or a click first)", keys: [
+  { caps: ["/", "⌘F"], label: "Find in the page" },
+  { caps: ["⏎", "n"], label: "Next match" },
+  { caps: ["p", "N", "⇧⏎"], label: "Previous match" },
+  { caps: ["Esc"], label: "Stop finding; again: back to the panes" },
 ] }];
 
 const MODS = {

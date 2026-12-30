@@ -17,6 +17,10 @@ That repo is public: no work names, paths or secrets in it.
 An update removes the patches. Change the installed mod and its source together:
 - `chat`, `chat-pane`, `chat-tabs` (herdr-chat-plus), `preview`: edits in the
   layout script; the question card is in `$DOT/patches/chat-ask/`.
+- `preview` too: `$DOT/patches/preview.patch` (find, focus). Its web view app
+  (`~/Applications/Herdr Preview Web.app`) is rebuilt with `patches/preview-web.patch`.
+- Find in both previews is `$DOT/patches/find/`, copied into `preview` and
+  `herdr-nvim`. Test: `node match.test.mjs`.
 - `artifacts`: the layout script and `$DOT/patches/artifacts/`. Its Claude hooks
   are left out on purpose.
 - `herdr-nvim`: `$DOT/patches/herdr-nvim.patch`. The running code is in

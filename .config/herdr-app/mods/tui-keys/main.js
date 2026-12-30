@@ -33,9 +33,9 @@ export default class TuiKeys extends View {
       this.popup = openOverlay({ mod: "tui-keys", kind: "popup", at: "top", offset: 40, width: 260, height: 40, props: { role: "prefix", last: this.previous ?? null } });
     } else if (GO[name]) {
       const pane = panes().find((p) => p.focused);
-      // The sidebar's lists (mods/side-lists) say when they hold the keyboard.
-      const inList = ["spaces", "agents"].some((part) => shared(`side-lists.${part}`) === shared("layout"));
-      if (!inList && pane?.terminal && isVim(pane.program?.key)) run("terminal.send_key", { keys: GO[name], terminal: pane.terminal });
+      // The sidebar's lists (mods/side-lists) and the Preview panel say when they hold the keyboard.
+      const inPanel = ["side-lists.spaces", "side-lists.agents", "preview.keyboard"].some((key) => shared(key) === shared("layout"));
+      if (!inPanel && pane?.terminal && isVim(pane.program?.key)) run("terminal.send_key", { keys: GO[name], terminal: pane.terminal });
       else run("pane.go", { direction: name });
     }
   }

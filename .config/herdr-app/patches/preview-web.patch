@@ -1,0 +1,209 @@
+a
+b
+diff -ruN a/main.swift b/main.swift
+--- a/main.swift	2026-12-30 18:17:40
++++ b/main.swift	2026-12-30 18:17:40
+@@ -18,6 +18,8 @@
+ //   ~/.config/herdr-app/herdr-preview/reload     any write reloads the page
+ //   ~/.config/herdr-app/herdr-preview/snapshot   a PNG path: save what the view shows there,
+ //                                                then delete this file (herdr-preview --snapshot)
++//   ~/.config/herdr-app/herdr-preview/find       local patch: what to find in the page, {n, q, step,
++//                                                all, on} (see Finder); answered in `found`
+ // Output: ~/.config/herdr-app/herdr-preview/helper.json (the last frame, for debugging).
+ // It quits when the Herdr app does.
+ 
+@@ -31,6 +33,8 @@
+ let reloadPath = stateDir + "/reload"
+ let debugPath = stateDir + "/helper.json"
+ let snapshotPath = stateDir + "/snapshot"
++let findPath = stateDir + "/find"
++let foundPath = stateDir + "/found"
+ let currentPath = home + "/.local/state/herdr-preview/target"
+ 
+ struct Geometry: Decodable {
+@@ -42,6 +46,94 @@
+     var zoom: Double?
+ }
+ 
++/// Local patch: find in the page. The preview mod has the find bar and the keyboard; this paints
++/// the matches and scrolls to them, in a script world the page can't touch.
++struct FindRequest: Decodable {
++    var n: Double
++    var q: String
++    var step: Int
++    var all: String // colors: every match, the current one
++    var on: String
++}
++
++let finderWorld = WKContentWorld.world(name: "herdr-find")
++let finderScript = #"""
++globalThis.herdrFind = (() => {
++  let q = "", hits = [], at = -1;
++  const sheet = new CSSStyleSheet();
++  const editing = () => { const a = document.activeElement; return a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
++  // Every match as a Range: the text of one block is searched as one, across its <b> and <a>.
++  const look = () => {
++    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), /\p{Lu}/u.test(q) ? "gu" : "giu");
++    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
++    const nodes = [], shown = new Map(), blocks = new Map();
++    const block = (el) => {
++      if (!blocks.has(el)) blocks.set(el, el === document.body || !/^(inline|contents)$/.test(getComputedStyle(el).display) ? el : block(el.parentElement ?? document.body));
++      return blocks.get(el);
++    };
++    let text = "", last = null;
++    for (let node; (node = walker.nextNode()); ) {
++      const el = node.parentElement;
++      if (!el || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(el.tagName)) continue;
++      if (!shown.has(el)) shown.set(el, el.checkVisibility({ visibilityProperty: true }));
++      if (!shown.get(el)) continue;
++      if (block(el) !== last) { text += "\0"; last = block(el); }
++      nodes.push({ node, start: text.length });
++      text += node.data;
++    }
++    let i = 0;
++    const place = (offset, end) => {
++      while (i + 1 < nodes.length && (end ? nodes[i + 1].start < offset : nodes[i + 1].start <= offset)) i++;
++      return [nodes[i].node, Math.min(offset - nodes[i].start, nodes[i].node.data.length)];
++    };
++    return [...text.matchAll(re)].map((m) => {
++      const range = new Range();
++      range.setStart(...place(m.index));
++      range.setEnd(...place(m.index + m[0].length, true));
++      return range;
++    }).filter((range) => range.getClientRects().length); // not in a closed <details>
++  };
++  const paint = (all, on) => {
++    if (all) sheet.replaceSync(`::highlight(herdr-all) { background-color: ${all}; } ::highlight(herdr-on) { background-color: ${on}; }`);
++    if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
++    CSS.highlights.set("herdr-all", new Highlight(...hits.filter((_, i) => i !== at)));
++    const on1 = new Highlight(...(hits[at] ? [hits[at]] : []));
++    on1.priority = 1;
++    CSS.highlights.set("herdr-on", on1);
++  };
++  const reveal = () => {
++    const seen = () => { const r = hits[at].getBoundingClientRect(); return r.top >= 40 && r.bottom <= innerHeight - 40; };
++    if (!hits[at] || seen()) return;
++    hits[at].startContainer.parentElement.scrollIntoView({ block: "center", behavior: "instant" });
++    if (!seen()) scrollBy({ top: hits[at].getBoundingClientRect().top - innerHeight / 2, behavior: "instant" });
++  };
++  const ask = (next, step, all, on) => {
++    const same = next === q;
++    q = next;
++    if (!q.trim() || !document.body) { hits = []; at = -1; }
++    else if (same && step && hits.length) at = (at + step + hits.length) % hits.length;
++    else {
++      hits = look();
++      at = same && at >= 0 ? Math.min(at, hits.length - 1) : Math.max(0, hits.findIndex((h) => h.getBoundingClientRect().bottom > 0));
++      if (!hits.length) at = -1;
++    }
++    paint(all, on);
++    reveal();
++    return { count: hits.length, at };
++  };
++  // The page has the keyboard after a click in it.
++  addEventListener("keydown", (e) => {
++    if (e.metaKey || e.ctrlKey || e.altKey || editing()) return;
++    const step = e.key === "n" || (e.key === "Enter" && !e.shiftKey) ? 1 : e.key === "p" || e.key === "N" || e.key === "Enter" ? -1 : 0;
++    if (e.key !== "/" && !(step && q)) return;
++    e.preventDefault();
++    e.stopImmediatePropagation();
++    webkit.messageHandlers.herdrFind.postMessage(e.key === "/" ? { open: true } : ask(q, step));
++  }, true);
++  return ask;
++})();
++"""#
++
+ func modified(_ path: String) -> Date? {
+     (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+ }
+@@ -50,6 +142,7 @@
+ /// usual editing shortcuts, which normally come from a menu bar this app doesn't have.
+ final class WebPanel: NSPanel {
+     weak var web: WKWebView?
++    var onFind: (() -> Void)?
+     override var canBecomeKey: Bool { true }
+     override var canBecomeMain: Bool { false }
+ 
+@@ -66,19 +159,23 @@
+             default: nil
+             }
+             if let action, NSApp.sendAction(action, to: nil, from: self) { return true }
++            if key == "f" { onFind?(); return true }
+             if key == "r" { web?.reload(); return true }
+         }
+         return super.performKeyEquivalent(with: event)
+     }
+ }
+ 
+-final class Controller: NSObject, WKNavigationDelegate, WKUIDelegate {
++final class Controller: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+     let panel: WebPanel
+     let web: WKWebView
+     var geometry: Geometry?
+     var geometryStamp: Date?
+     var currentStamp: Date?
+     var reloadStamp: Date?
++    var findStamp: Date?
++    var finding: FindRequest?
++    var opened = 0.0
+     var loaded: String?
+     var herdrPID: pid_t?
+     var windowID: CGWindowID?
+@@ -96,6 +193,9 @@
+                          styleMask: [.borderless, .nonactivatingPanel],
+                          backing: .buffered, defer: false)
+         super.init()
++        config.userContentController.addUserScript(WKUserScript(source: finderScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: finderWorld))
++        config.userContentController.add(self, contentWorld: finderWorld, name: "herdrFind")
++        panel.onFind = { [weak self] in self?.openFind() }
+         web.navigationDelegate = self
+         web.uiDelegate = self
+         panel.web = web
+@@ -134,7 +234,47 @@
+             if reloadStamp != nil, loaded != nil { web.reload() }
+             reloadStamp = stamp
+         }
++        if let stamp = modified(findPath), stamp != findStamp {
++            if findStamp != nil, let data = FileManager.default.contents(atPath: findPath),
++               let ask = try? JSONDecoder().decode(FindRequest.self, from: data) {
++                finding = ask
++                find(ask.step)
++            }
++            findStamp = stamp
++        }
+         if FileManager.default.fileExists(atPath: snapshotPath) { snapshot() }
++    }
++
++    func find(_ step: Int) {
++        guard let ask = finding, loaded != nil else { return }
++        web.callAsyncJavaScript("return herdrFind(q, step, all, on)", arguments: ["q": ask.q, "step": step, "all": ask.all, "on": ask.on],
++                                in: nil, in: finderWorld) { [weak self] result in
++            if case .success(let value) = result { self?.answer(value) }
++        }
++    }
++
++    func answer(_ value: Any?) {
++        let got = value as? [String: Any]
++        let out: [String: Any] = ["n": finding?.n ?? 0, "count": got?["count"] ?? 0, "at": got?["at"] ?? -1, "open": opened]
++        try? JSONSerialization.data(withJSONObject: out).write(to: URL(fileURLWithPath: foundPath), options: .atomic)
++    }
++
++    /// `/` or cmd-F in the page: the mod opens its find bar, and Herdr gets the keyboard back
++    /// (a panel that goes away returns it to the app in front, which is Herdr).
++    func openFind() {
++        opened = (Date().timeIntervalSince1970 * 1000).rounded()
++        find(0)
++        if finding == nil { answer(nil) }
++        if panel.isKeyWindow { panel.orderOut(nil); panel.orderFrontRegardless() }
++    }
++
++    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
++        if (message.body as? [String: Any])?["open"] != nil { openFind() } else { answer(message.body) }
++    }
++
++    // A page loaded (again) while its text is being looked for.
++    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
++        if finding?.q.isEmpty == false { find(0) }
+     }
+ 
+     /// Saves what the view shows to the PNG path named in the snapshot request file.

@@ -1,0 +1,142 @@
+a
+b
+diff -ruN a/main.js b/main.js
+--- a/main.js	2026-12-30 18:17:40
++++ b/main.js	2026-12-30 18:17:40
+@@ -24,7 +24,8 @@
+ 
+ import { View, div } from "gpui-kit";
+ import { v_flex, h_flex, TextView } from "gpui-base";
+-import { exec, readTextFile, watchFolder, theme, props, layout, settings, appHome, home, window } from "herdr";
++import { checking, exec, nextCommand, readTextFile, run, setShared, shared, watchFolder, theme, props, layout, settings, appHome, home, window } from "herdr";
++import { Find } from "./find.js";
+ import * as fs from "fs/promises";
+ 
+ const WEB_APP = "io.github.tanviirdev.herdr-preview.web";
+@@ -107,6 +108,12 @@
+     this.webDir = `${appHome()}/herdr-preview`;
+     this.given = props()?.file ?? initial?.file ?? null;
+     this.panel = !this.given;
++    // Local patch: find (find.js), and pane.go reaches the panel (mod.json: focusable).
++    this.find = new Find(cx, (ask) => this.askWeb(ask));
++    cx.spawn(async (cx) => {
++      for (;;) if ((await nextCommand()) === "focus") { this.find.handle.focus(); this.tell(); cx.notify(); }
++    });
++    cx.timer.every(150, (cx) => { this.tell(); if (this.kind === "web") this.readWeb(cx); if (this.drawnFocus !== this.focused()) cx.notify(); });
+     this.open(this.given, cx);
+     cx.spawn(async (cx) => {
+       this.mdFallback = await this.readMdFallback();
+@@ -163,6 +170,41 @@
+     });
+   }
+ 
++  focused() { return this.find.typing || this.find.handle.is_focused(); }
++
++  // For tui-keys, as mods/side-lists does: a vim behind the panel would get ctrl-hjkl.
++  tell() {
++    const value = this.focused() ? shared("layout") : null;
++    if (this.panel && !checking() && (shared("preview.keyboard") ?? null) !== value) setShared("preview.keyboard", value);
++  }
++
++  // Find in the web view: what to look for goes in `find`, what came of it is
++  // read from `found`, which also says when the page got `/` or cmd-f itself.
++  askWeb({ q, step }) {
++    const t = theme();
++    this.asked = { n: Date.now(), q, step, all: t.ansi3 + "80", on: t.accent };
++    fs.mkdir(this.webDir, { recursive: true })
++      .then(() => fs.writeFile(`${this.webDir}/find`, JSON.stringify(this.asked)))
++      .catch(() => {});
++  }
++
++  readWeb(cx) {
++    if (!this.panel || this.reading) return;
++    this.reading = true;
++    readTextFile(`${this.webDir}/found`).then((text) => {
++      const got = JSON.parse(text);
++      if (got.open !== this.webOpen) {
++        // The first one read is from before.
++        if (this.webOpen !== undefined && got.open) this.find.start(cx);
++        this.webOpen = got.open;
++      }
++      if (this.find.open && got.n === this.asked?.n && (this.find.found?.count !== got.count || this.find.found?.at !== got.at)) {
++        this.find.found = { count: got.count, at: got.at };
++        cx.notify();
++      }
++    }).catch(() => { this.webOpen ??= 0; }).finally(() => { this.reading = false; });
++  }
++
+   // Tells Herdr Preview Web where this panel's body is on Herdr's window, and whether to show.
+   // Measured from the window's right and top edges, which is all the layout fixes: the
+   // Files/Changes panel (when shown) and the work area's padding sit to the right.
+@@ -175,10 +217,10 @@
+     const padV = Array.isArray(pad) ? pad[0] : pad, padH = Array.isArray(pad) ? pad[1] : pad;
+     const geometry = {
+       visible: Boolean(this.kind === "web" && own && files && body && tabs && !own.hidden && this.size),
+-      right: padH + (findNode(root, "sheet-right-margin")?.size?.px ?? 0) + (files && !files.hidden ? (files.size?.px ?? 0) + (body?.gap ?? findNode(root, "sheet")?.divider?.width ?? 0) : 0),
++      right: 1 + padH + (findNode(root, "sheet-right-margin")?.size?.px ?? 0) + (files && !files.hidden ? (files.size?.px ?? 0) + (body?.gap ?? findNode(root, "sheet")?.divider?.width ?? 0) : 0),
+       top: (tabs?.size?.px ?? 0) + padV + HEADER,
+-      width: this.size?.width ?? 0,
+-      height: Math.max(0, (this.size?.height ?? 0) - HEADER),
++      width: Math.max(0, (this.size?.width ?? 0) - 2), // the focus border shows around it
++      height: Math.max(0, (this.size?.height ?? 0) - HEADER - 1),
+       zoom: Number(settings()?.zoom ?? 1) || 1,
+     };
+     const text = JSON.stringify(geometry);
+@@ -209,6 +251,7 @@
+   }
+ 
+   open(file, cx) {
++    if (file !== this.file && this.find.open) { this.find.reset(); this.find.found = null; }
+     this.file = file;
+     const web = this.panel && !this.textMode && !this.webMissing && webLayout()
+       && (isUrl(file) || HTML.has(extOf(file ?? "")));
+@@ -331,6 +374,8 @@
+       this.open(given, cx);
+     }
+     const t = theme();
++    this.find.isWeb = this.kind === "web";
++    this.drawnFocus = this.focused();
+     const name = this.label ? baseOf(this.label) : this.file ? baseOf(this.file) : "Preview";
+     const where = this.label ? tilde(dirOf(this.label), this.home)
+       : this.file && !isUrl(this.file) ? tilde(dirOf(this.file), this.home) : "";
+@@ -343,7 +388,8 @@
+       })))
+       .child(div().flex_none().min_w(0).truncate().font_semibold().text_color(t.foreground).child(name))
+       .when(Boolean(this.label && isUrl(this.file)), (el) => el.child(div().flex_none().text_color(t.accent).child("Lavish session")))
+-      .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(where))
++      .when(!this.find.open, (el) => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(where)))
++      .when(this.find.open, (el) => el.child(this.find.bar(t)))
+       .when(this.kind === "html", (el) => el.child(div().flex_none().text_color(t.dim)
+         .child(this.webMissing && platform() === "macos" ? "no CSS (web view not installed)" : "no CSS")))
+       // An .html file in the panel can switch between the web view and the native renderer.
+@@ -368,13 +414,20 @@
+       body = div().p(16).text_color(t.dim).child("Loading…");
+     } else {
+       const id = `doc-${this.rev}`;
+-      const view = this.kind === "html" ? TextView.html(id, this.text) : TextView.markdown(id, this.text);
+-      body = view.scrollable(true).selectable(true)
+-        .on_link_click((url, cx) => this.link(url, cx))
+-        .size_full().px(20).py(14).text_size(14).text_color(t.foreground);
++      const dress = (view) => view.selectable(true).on_link_click((url, cx) => this.link(url, cx))
++        .text_size(14).text_color(t.foreground);
++      body = this.kind === "html" ? dress(TextView.html(id, this.text)).scrollable(true).size_full().px(20).py(14)
++        : this.find.page([this.text], (id, md) => dress(TextView.markdown(id, md)), id, { px: 20, py: 14 });
+     }
+ 
+     return v_flex().id("root").size_full().bg(t.background)
++      .border(1).border_color(this.panel && this.drawnFocus ? t.accent : t.background)
++      .track_focus(this.find.handle)
++      .on_key_down((e, cx) => {
++        // The text renderer for .html can't show matches: its web view can.
++        if (this.kind === "html" || !this.file || this.error || this.find.key(e, cx)) return;
++        if (this.panel && e.keystroke === "escape") { cx.stop_propagation(); run("pane.go", { direction: "left" }); }
++      })
+       .on_size_change((size, cx) => { this.size = size; this.sync(); cx.notify(); })
+       .child(header)
+       .child(div().flex_1().min_h(0).child(body));
+diff -ruN a/mod.json b/mod.json
+--- a/mod.json	2026-12-30 18:17:40
++++ b/mod.json	2026-12-30 18:17:40
+@@ -1 +1 @@
+-{ "place": "none", "title": "Preview" }
++{ "place": "none", "title": "Preview", "focusable": true }
