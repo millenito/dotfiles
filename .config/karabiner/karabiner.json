@@ -319,7 +319,7 @@
                         "enabled": false
                     },
                     {
-                        "description": "Built-in keyboard: space = Hyper when held (\u2265150ms), space when tapped/rolled",
+                        "description": "Built-in + Lofree: space = Hyper when held (\u2265150ms), space when tapped/rolled",
                         "manipulators": [
                             {
                                 "type": "basic",
@@ -329,6 +329,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -408,6 +412,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -493,6 +501,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -602,6 +614,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -637,6 +653,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -672,6 +692,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -707,6 +731,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -742,6 +770,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -777,6 +809,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -812,6 +848,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -847,6 +887,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -882,6 +926,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -917,6 +965,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -952,6 +1004,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -987,6 +1043,10 @@
                                         "identifiers": [
                                             {
                                                 "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
                                             }
                                         ]
                                     }
@@ -1436,6 +1496,24 @@
                         "vendor_id": 14
                     },
                     "ignore": false
+                },
+                {
+                    "disable_built_in_keyboard_if_exists": true,
+                    "identifiers": {
+                        "is_keyboard": true,
+                        "is_pointing_device": true,
+                        "product_id": 591,
+                        "vendor_id": 1452
+                    },
+                    "ignore": false
+                },
+                {
+                    "disable_built_in_keyboard_if_exists": true,
+                    "identifiers": {
+                        "is_keyboard": true,
+                        "product_id": 591,
+                        "vendor_id": 1452
+                    }
                 }
             ],
             "fn_function_keys": [
