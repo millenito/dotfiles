@@ -25,7 +25,7 @@
 | **Terminal** | ~~URxvt~~ → [~~st~~](https://github.com/millenito/st) → ~~iTerm2~~ | **Ghostty** |
 | **Multiplexer** | ~~tmux~~ | **herdr** |
 | **Editor** | ~~vim~~ → ~~VS Code~~ → ~~IntelliJ~~ | **Zed**, **Neovim** |
-| **Keyboard** | ~~Anne Pro 2 (QMK)~~ | **MacBook built-in (Karabiner)** |
+| **Keyboard** | ~~Anne Pro 2 (QMK)~~ | **Lofree Flow Lite (Karabiner)** |
 | **Mouse** | ~~Logitech M650L~~ | **ProtoArc EM03 NL** |
 
 ## 📦 Install
@@ -69,26 +69,28 @@ done
 
 ## ⌨️ Keyboard & mouse mappings (macOS) — current
 
-Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.json`). Hyper = `⌃⌥⌘`: holding Space gives Hyper, and Raycast window-management hotkeys are bound to Hyper + key (settings in `raycast/raycast.rayconfig`).
+Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.json`). Hyper = `⌃⌥⌘`: holding Right `⌘` gives Hyper, and Raycast window-management hotkeys are bound to Hyper + key (settings in `raycast/raycast.rayconfig`).
 
 ### MacBook built-in keyboard
 
 | Key | Tap | Hold / combo |
 |-----|-----|--------------|
 | `Caps Lock` | `Esc` | `Ctrl` |
-| `Space` | space | Hyper (held ≥150 ms) → Raycast window management |
+| `Space` | space | nav layer like QMK permissive hold (150 ms), see the `Space` rows below; made by `.config/karabiner/space-layer.js` |
+| `Right ⌘` | | Hyper → Raycast window management |
 | `Right Shift` | `Right Shift` | Hyper |
-| `Right ⌘` + `H` `J` `K` `L` | | ← ↓ ↑ → |
-| `Right ⌘` + `W` / `B` | | word forward / back (`⌥→` / `⌥←`) |
-| `Right ⌘` + `A` / `E` | | line start / end (`⌘←` / `⌘→`) |
-| `Right ⌘` + `U` / `D` | | Page Up / Page Down |
-| `Right ⌘` + `1`…`0` `-` `=` | | `F1`…`F12` |
+| `Space` + `H` `J` `K` `L` | | ← ↓ ↑ → |
+| `Space` + `W` / `B` | | word forward / back (`⌥→` / `⌥←`) |
+| `Space` + `A` / `E` | | line start / end (`⌘←` / `⌘→`) |
+| `Space` + `U` / `D` | | Page Up / Page Down |
+| `Space` + `1`…`0` `-` `=` | | `F1`…`F12` |
+| `.` + `/` | | game mode on / off (hold both 250 ms): `Space` is a plain space |
 
 Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, both Shifts → Caps Lock.
 
 ### 🪟 Raycast window management
 
-`✦` = Hyper (hold Space).
+`✦` = Hyper (hold Right `⌘`).
 
 | Hotkey | Action |
 |--------|--------|
