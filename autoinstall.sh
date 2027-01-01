@@ -498,6 +498,15 @@ if [[ $DISTRO = 'macos' ]]; then
     done
 fi
 
+#### Power button (MacBook) ###########################################################
+if [[ $DISTRO = 'macos' ]]; then
+    read -p $'\e[1;93mStop the power/Touch ID button from locking the screen? (Y/N)\e[0m: ' confirm
+    if [[ $confirm = 'Y' || $confirm = 'y' || $confirm = "" ]]; then
+        # undocumented; may also block ctrl-cmd-q. Undo: defaults delete com.apple.loginwindow DisableScreenLockImmediate
+        defaults write com.apple.loginwindow DisableScreenLockImmediate -bool true
+    fi
+fi
+
 #### iTerm2 (load prefs from dotfiles folder) ###########################################
 if [[ $DISTRO = 'macos' ]]; then
     read -p $'\e[1;93mLoad iTerm2 settings from dotfiles? (Y/N)\e[0m: ' confirm
