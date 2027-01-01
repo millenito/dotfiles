@@ -76,7 +76,7 @@ Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.
 | Key | Tap | Hold / combo |
 |-----|-----|--------------|
 | `Caps Lock` | `Esc` | `Ctrl` |
-| `Space` | space | nav layer like QMK permissive hold (150 ms), see the `Space` rows below; made by `.config/karabiner/space-layer.js` |
+| `Space` | space | nav layer like QMK permissive hold (150 ms), see the `Space` rows below; made by `.config/karabiner/space-layer.js`, based on the idea in [karabiner.ts-greg-mods](https://github.com/gregorias/karabiner.ts-greg-mods) |
 | `Right ⌘` | | Hyper → Raycast window management |
 | `Right Shift` | `Right Shift` | Hyper |
 | `Space` + `H` `J` `K` `L` | | ← ↓ ↑ → |
