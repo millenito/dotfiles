@@ -80,7 +80,7 @@ Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.
 | `Right Shift` | `Right Shift` | Hyper |
 | `Right ⌘` + `H` `J` `K` `L` | | ← ↓ ↑ → |
 | `Right ⌘` + `W` / `B` | | word forward / back (`⌥→` / `⌥←`) |
-| `Right ⌘` + `A` / `E` | | line start / end (`⌃←` / `⌃→`) |
+| `Right ⌘` + `A` / `E` | | line start / end (`⌘←` / `⌘→`) |
 | `Right ⌘` + `U` / `D` | | Page Up / Page Down |
 | `Right ⌘` + `1`…`0` `-` `=` | | `F1`…`F12` |
 

@@ -836,7 +836,7 @@
                                     {
                                         "key_code": "right_arrow",
                                         "modifiers": [
-                                            "right_control"
+                                            "left_command"
                                         ],
                                         "repeat": false
                                     }
@@ -875,7 +875,7 @@
                                     {
                                         "key_code": "left_arrow",
                                         "modifiers": [
-                                            "right_control"
+                                            "left_command"
                                         ],
                                         "repeat": false
                                     }
