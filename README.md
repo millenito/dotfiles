@@ -60,7 +60,7 @@ done
 | Terminal / multiplexer | `.config/ghostty`, `.config/herdr`, `.config/herdr-app` (desktop app; after editing `keys.json` or `settings.json` here, `touch -h` its link in `~/.config/herdr-app` to reload) | `.config/iterm2`, `.config/alacritty`, `.config/termite`, `.tmux.conf` |
 | Editors | `.config/zed`, `.config/nvim`, `.ideavimrc` (JetBrains) | `.vimrc`, `.config/lvim`, `.config/oni` |
 | AI agents | `.claude/` — `CLAUDE.md`, status line, `/dino` mod, starter `settings.json` | |
-| macOS input / launcher | `.config/karabiner`, `.config/linearmouse`, `raycast/` | `.config/yabai`, `.config/skhd` |
+| macOS input / launcher | `.config/karabiner`, `.config/linearmouse`, `.config/trackballpad`, `raycast/` | `.config/yabai`, `.config/skhd` |
 | Linux desktop | | `.i3`, `.config/bspwm`, `.config/sxhkd`, `.config/polybar`, `.config/rofi`, `.config/dunst`, `.Xresources`, `.xinitrc` |
 | Apps | | `mpv`, `ranger`, `zathura`, `sxiv`, `qutebrowser`, `transmission-daemon`, … under `.config/` |
 | Keyboard firmware | | `millenito-annepro2-qmk{,-macos}/` — Anne Pro 2 QMK keymaps |
@@ -120,10 +120,21 @@ Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, bo
 | Right hold + wheel | horizontal scroll |
 | Right hold + move up / down | Mission Control / App Exposé (`⌃↑` / `⌃↓`) |
 | Right hold + move left / right | back / forward |
-| Button 4 / Button 5 | desktop right / left (`⌃→` / `⌃←`) |
+| Button 4 hold + move left / right | switch desktops, following the ball in trackpad direction: move left → desktop right (TrackballPad) |
+| Button 4 hold + move up / down | Mission Control / App Exposé (TrackballPad) |
+| Button 5 tap | last app (`⌘Tab`) |
+| Button 5 hold + move left / right, then release | pick an app in the `⌘Tab` switcher, then open it |
 | `⌘` + scroll | pinch zoom (LinearMouse) |
 
-Right/middle click only fire on taps under 250 ms.
+Right/middle click only fire on taps under 250 ms. Rows without an app name are Karabiner.
+
+[TrackballPad](https://github.com/r7780120-art/TrackballPad) gives button 4 its smooth gestures. `autoinstall.sh` doesn't install it: build it with its `build.sh`, move the app to `/Applications`, and allow it under Privacy & Security → Device Control and Data Access (Accessibility before macOS 27). Its config is `.config/trackballpad`; link the folder before first launch:
+
+```sh
+ln -sfn ~/dotfiles/.config/trackballpad ~/Library/Application\ Support/TrackballPad
+```
+
+Karabiner sends button 4 as button **6**, because LinearMouse would turn a real button 4 into "back" before TrackballPad sees it. Picking a TrackballPad preset replaces these bindings. If a desktop switch gets stuck halfway, pause TrackballPad with `⌃⌘=` and run `killall Dock`.
 
 LinearMouse (`.config/linearmouse`) tunes the Karabiner virtual pointing device, where the ProtoArc's input arrives once Karabiner grabs it: pointer speed/acceleration, reversed scrolling, `⌘` + scroll → pinch zoom, and universal back/forward so the right-hold left/right gesture works in Safari. Focus-follows-mouse is on for every device (hold `⌃` to pause).
 

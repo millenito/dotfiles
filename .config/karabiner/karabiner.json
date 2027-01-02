@@ -142,7 +142,7 @@
                         ]
                     },
                     {
-                        "description": "ProtoArc EM03: button 4 \u2192 desktop right",
+                        "description": "ProtoArc EM03: button 4 \u2192 button 6 (TrackballPad)",
                         "manipulators": [
                             {
                                 "type": "basic",
@@ -167,10 +167,7 @@
                                 },
                                 "to": [
                                     {
-                                        "key_code": "right_arrow",
-                                        "modifiers": [
-                                            "left_control"
-                                        ]
+                                        "pointing_button": "button6"
                                     }
                                 ]
                             }
@@ -258,21 +255,10 @@
                         ]
                     },
                     {
-                        "description": "ProtoArc EM03: button 5 \u2192 desktop left",
+                        "description": "ProtoArc EM03: button 5 \u2192 app switcher (hold + move left/right to pick, release to open)",
                         "manipulators": [
                             {
                                 "type": "basic",
-                                "conditions": [
-                                    {
-                                        "type": "device_if",
-                                        "identifiers": [
-                                            {
-                                                "vendor_id": 14,
-                                                "product_id": 13330
-                                            }
-                                        ]
-                                    }
-                                ],
                                 "from": {
                                     "pointing_button": "button5",
                                     "modifiers": {
@@ -283,12 +269,82 @@
                                 },
                                 "to": [
                                     {
-                                        "key_code": "left_arrow",
+                                        "set_variable": {
+                                            "name": "protoarc_switcher",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "key_code": "tab",
                                         "modifiers": [
-                                            "left_control"
+                                            "left_command"
+                                        ]
+                                    },
+                                    {
+                                        "key_code": "left_command"
+                                    }
+                                ],
+                                "to_after_key_up": [
+                                    {
+                                        "set_variable": {
+                                            "name": "protoarc_switcher",
+                                            "value": 0
+                                        }
+                                    }
+                                ],
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "vendor_id": 14,
+                                                "product_id": 13330
+                                            }
                                         ]
                                     }
                                 ]
+                            },
+                            {
+                                "type": "mouse_motion_and_wheel_to_key",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "vendor_id": 14,
+                                                "product_id": 13330
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "protoarc_switcher",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "source": "xy",
+                                    "threshold": 27,
+                                    "sampling_interval_milliseconds": 40,
+                                    "cooldown_milliseconds": 80,
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": {
+                                    "left": [
+                                        {
+                                            "key_code": "left_arrow"
+                                        }
+                                    ],
+                                    "right": [
+                                        {
+                                            "key_code": "right_arrow"
+                                        }
+                                    ]
+                                }
                             }
                         ]
                     },

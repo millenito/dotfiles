@@ -1,0 +1,40 @@
+{
+  "activePreset": "custom",
+  "appProfiles": [],
+  "buttons": [
+    {
+      "buttonNumber": 1,
+      "label": "Left click",
+      "shortPressAction": "passthrough"
+    },
+    {
+      "buttonNumber": 2,
+      "label": "Right click (Karabiner)",
+      "shortPressAction": "passthrough"
+    },
+    {
+      "buttonNumber": 6,
+      "label": "Button 4 (sent as 6)",
+      "shortPressAction": "none",
+      "dragUp": "mission_control",
+      "dragDown": "app_expose",
+      "dragLeft": "spaces_left",
+      "dragRight": "spaces_right"
+    }
+  ],
+  "chordSimultaneousWindowMs": 60,
+  "doubleTapIntervalMs": 180,
+  "dragThresholdPx": 18,
+  "excludedBundleIds": [],
+  "fullSwipeDistancePx": 320,
+  "gestureEngine": "native_smooth",
+  "language": "en",
+  "lockCursorDuringGesture": true,
+  "longLeftSwipeDurationMs": 270,
+  "naturalSwipeDirection": true,
+  "rotationSensitivity": 1,
+  "scrollTriggerTicks": 3,
+  "swipeSensitivity": 0.3,
+  "threeFingerDragHoldSeconds": 0.8,
+  "zoomSensitivity": 1
+}
