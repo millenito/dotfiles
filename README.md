@@ -69,7 +69,7 @@ done
 
 ## ⌨️ Keyboard & mouse mappings (macOS) — current
 
-Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.json`). Hyper = `⌃⌥⌘`: holding Right `⌘` gives Hyper, and Raycast window-management hotkeys are bound to Hyper + key (settings in `raycast/raycast.rayconfig`).
+Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.json`). Hyper = `⌃⌥⌘`: holding or tapping Right `⌘` gives Hyper, and Raycast window-management hotkeys are bound to Hyper + key (settings in `raycast/raycast.rayconfig`).
 
 ### MacBook built-in keyboard
 
@@ -77,22 +77,23 @@ Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.
 |-----|-----|--------------|
 | `Caps Lock` | `Esc` | `Ctrl` |
 | `Space` | space | nav layer like QMK permissive hold (150 ms), see the `Space` rows below; made by `.config/karabiner/space-layer.js`, based on the idea in [karabiner.ts-greg-mods](https://github.com/gregorias/karabiner.ts-greg-mods) |
-| `Right ⌘` | | Hyper → Raycast window management |
-| `Right Shift` | `Right Shift` | Hyper |
+| `Right ⌘` | Hyper stays on until `Esc`, `Caps Lock` or another tap | Hyper → Raycast window management |
+| `Right Shift` | `Right Shift`; left click on the Lofree | Hyper |
 | `Space` + `H` `J` `K` `L` | | ← ↓ ↑ → |
 | `Space` + `W` / `B` | | word forward / back (`⌥→` / `⌥←`) |
 | `Space` + `A` / `E` | | line start / end (`⌘←` / `⌘→`) |
 | `Space` + `U` / `D` | | Page Up / Page Down |
 | `Space` + `1`…`0` `-` `=` | | `F1`…`F12` |
-| `.` + `/` | | game mode on / off (hold both 250 ms): `Space` is a plain space |
+| `.` + `/` | | game mode on / off (hold both 250 ms): a plain keyboard, without layers, Hyper or any other key rule |
 | Wheel press (Lofree only) | play / pause instead of mute | |
 | `Page Up` / `Page Down` (Lofree only) | small scroll | scroll up / down; the direction relies on LinearMouse reversing the scroll |
+| Arrow keys (Lofree only) | arrow key | move the pointer; with `⌘` `⌥` `⌃` `⇧` they stay arrow keys |
 
 Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, both Shifts → Caps Lock.
 
 ### 🪟 Raycast window management
 
-`✦` = Hyper (hold Right `⌘`).
+`✦` = Hyper (hold or tap Right `⌘`).
 
 | Hotkey | Action |
 |--------|--------|

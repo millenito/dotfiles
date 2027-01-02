@@ -375,24 +375,20 @@
                         "enabled": false
                     },
                     {
-                        "eval_js": "// space-layer.js: hold space for arrows, words, pages and F-keys. Karabiner runs this (ES5 only).\n// Game mode: hold . and / together to make space a plain space, and again to go back.\n//\n// Like QMK's LT() with PERMISSIVE_HOLD: space + key is a shortcut when the key is released before\n// space, or when space is held for TERM ms. Otherwise it was typing, and both are typed.\n// Idea: https://github.com/gregorias/karabiner.ts-greg-mods\n//\n// After an edit, run scripts/karabiner_space_layer.sh to copy it into karabiner.json.\nfunction main() {\n  var TERM = 150 // ms\n  var GAME_TERM = 250 // ms, so that typing ./ does not switch the mode\n  var NAV = {\n    h: ['left_arrow'], j: ['down_arrow'], k: ['up_arrow'], l: ['right_arrow'],\n    w: ['right_arrow', 'left_option'], b: ['left_arrow', 'left_option'],\n    e: ['right_arrow', 'left_command'], a: ['left_arrow', 'left_command'],\n    u: ['page_up'], d: ['page_down'],\n  }\n  var FKEYS = '1 2 3 4 5 6 7 8 9 0 hyphen equal_sign'.split(' ') // F1-F12, built-in keyboard only\n  var builtin = { type: 'device_if', identifiers: [{ is_built_in_keyboard: true }] }\n  var both = {\n    type: 'device_if',\n    identifiers: [{ is_built_in_keyboard: true }, { product_id: 591, vendor_id: 1452 }], // Lofree\n  }\n\n  // space_layer: 0 off, 1 undecided, 2 on. space_pending: key pressed while undecided.\n  function set(name, value) { return { set_variable: { name: name, value: value } } }\n  function when(name, value) { return { type: 'variable_if', name: name, value: value } }\n  function key(output, conditions) {\n    var e = { key_code: output[0] }\n    if (output[1]) e.modifiers = output.slice(1)\n    if (conditions) e.conditions = conditions\n    return e\n  }\n  function rule(from, conditions, to) {\n    from.modifiers = { optional: ['any'] }\n    return {\n      type: 'basic', from: from, conditions: conditions, to: to,\n      parameters: { 'basic.to_if_held_down_threshold_milliseconds': TERM },\n    }\n  }\n\n  var undecided = when('space_layer', 1), on = when('space_layer', 2)\n  var off = [set('space_pending', 0), set('space_layer', 0)]\n  var keys = Object.keys(NAV).map(function (k) { return { k: k, out: NAV[k], device: both } })\n    .concat(FKEYS.map(function (k, i) { return { k: k, out: ['f' + (i + 1)], device: builtin } }))\n\n  var gameOff = { type: 'variable_unless', name: 'game_mode', value: 1 }, gameOn = when('game_mode', 1)\n  var space = rule({ key_code: 'spacebar' }, [both, gameOff], [set('space_pending', 0), set('space_layer', 1)])\n  space.to_if_held_down = [set('space_layer', 2)]\n  space.to_if_alone = [key(['spacebar'])]\n  // Space released first: it was typing, unless the hold time had passed.\n  space.to_after_key_up = [key(['spacebar'], [undecided, { type: 'variable_unless', name: 'space_pending', value: 0 }])]\n    .concat(keys.map(function (x) { return key([x.k], [undecided, when('space_pending', x.k)]) }))\n    .concat(keys.map(function (x) { return key(x.out, [on, when('space_pending', x.k)]) }))\n    .concat(off)\n\n  var rules = [space]\n  keys.forEach(function (x) {\n    var pending = when('space_pending', x.k)\n    var clear = { set_variable: { name: 'space_pending', value: 0 }, conditions: [pending] }\n    var turnOn = { set_variable: { name: 'space_layer', value: 2 }, conditions: [pending] }\n    rules.push(rule({ key_code: x.k }, [x.device, on], [key(x.out)]))\n    var wait = rule({ key_code: x.k }, [x.device, undecided, when('space_pending', 0)], [set('space_pending', x.k)])\n    wait.to_if_held_down = [clear, turnOn, key(x.out, [pending])]\n    wait.to_after_key_up = [key(x.out, [pending]), clear, turnOn]\n    rules.push(wait)\n  })\n\n  // Any other key while undecided: it was typing, so send what was held back first.\n  // Caps lock and right command repeat their own rules here.\n  var flush = [key(['spacebar'])]\n    .concat(keys.map(function (x) { return key([x.k], [when('space_pending', x.k)]) }))\n    .concat(off)\n  var caps = rule({ key_code: 'caps_lock' }, [both, undecided], flush.concat(key(['right_control'])))\n  caps.to_if_alone = [key(['escape'])]\n  rules.push(\n    caps,\n    rule({ key_code: 'right_command' }, [both, undecided], flush.concat(key(['left_option', 'left_command', 'left_control']))),\n    rule({ any: 'key_code' }, [both, undecided], flush.concat({ from_event: true }))\n  )\n\n  // Game mode switch. A shorter press is typing: send both keys in the order they went down.\n  function message(text, condition) {\n    return { set_notification_message: { id: 'game_mode', text: text }, conditions: [condition] }\n  }\n  ;[['period', 'slash'], ['slash', 'period']].forEach(function (pair) {\n    var typed = pair.map(function (k) { return { key_code: k } })\n    rules.push({\n      type: 'basic', conditions: [both],\n      from: { simultaneous: typed, simultaneous_options: { key_down_order: 'strict' } },\n      parameters: {\n        'basic.to_if_alone_timeout_milliseconds': GAME_TERM,\n        'basic.to_if_held_down_threshold_milliseconds': GAME_TERM,\n        'basic.to_delayed_action_delay_milliseconds': GAME_TERM,\n      },\n      to_if_alone: [typed[0], { key_code: pair[1], halt: true }],\n      to_if_held_down: [\n        { set_variable: { name: 'game_mode', value: 1 }, conditions: [gameOff] }, message('Game mode: plain space', gameOff),\n        { set_variable: { name: 'game_mode', value: 0 }, conditions: [gameOn] }, message('', gameOn),\n      ],\n      to_delayed_action: { to_if_invoked: [{ key_code: 'vk_none' }], to_if_canceled: typed },\n    })\n  })\n\n  return { description: 'Built-in + Lofree: hold space = nav layer (space-layer.js)', manipulators: rules }\n}\n\nmain()\n"
-                    },
-                    {
-                        "description": "Built-in + Lofree: right_command = Hyper",
+                        "description": "Built-in + Lofree: right_command = Hyper (hold; or tap to turn on, and tap, esc or caps_lock to turn off)",
                         "manipulators": [
                             {
+                                "type": "basic",
                                 "conditions": [
                                     {
-                                        "type": "device_if",
-                                        "identifiers": [
-                                            {
-                                                "is_built_in_keyboard": true
-                                            },
-                                            {
-                                                "product_id": 591,
-                                                "vendor_id": 1452
-                                            }
-                                        ]
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "hyper_mode",
+                                        "value": 1
                                     }
                                 ],
                                 "from": {
@@ -412,7 +408,294 @@
                                         ]
                                     }
                                 ],
-                                "type": "basic"
+                                "to_if_alone": [
+                                    {
+                                        "set_variable": {
+                                            "name": "hyper_mode",
+                                            "value": 0
+                                        }
+                                    },
+                                    {
+                                        "set_notification_message": {
+                                            "id": "hyper_mode",
+                                            "text": ""
+                                        }
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 250
+                                }
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "hyper_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "caps_lock",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "hyper_mode",
+                                            "value": 0
+                                        }
+                                    },
+                                    {
+                                        "set_notification_message": {
+                                            "id": "hyper_mode",
+                                            "text": ""
+                                        }
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "hyper_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "escape",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "set_variable": {
+                                            "name": "hyper_mode",
+                                            "value": 0
+                                        }
+                                    },
+                                    {
+                                        "set_notification_message": {
+                                            "id": "hyper_mode",
+                                            "text": ""
+                                        }
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "hyper_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "left_shift",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "left_shift"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "hyper_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "right_shift",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "right_shift"
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    },
+                                    {
+                                        "type": "variable_if",
+                                        "name": "hyper_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "any": "key_code",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "from_event": true,
+                                        "modifiers": [
+                                            "left_command",
+                                            "left_control",
+                                            "left_option"
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "is_built_in_keyboard": true
+                                            },
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "right_command",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "left_option",
+                                        "modifiers": [
+                                            "left_command",
+                                            "left_control"
+                                        ]
+                                    }
+                                ],
+                                "to_if_alone": [
+                                    {
+                                        "set_variable": {
+                                            "name": "hyper_mode",
+                                            "value": 1
+                                        }
+                                    },
+                                    {
+                                        "set_notification_message": {
+                                            "id": "hyper_mode",
+                                            "text": "\u2726 Hyper on (Esc to exit)"
+                                        }
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 250
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "eval_js": "// space-layer.js: hold space for arrows, words, pages and F-keys. Karabiner runs this (ES5 only).\n// Game mode: hold . and / together for a plain keyboard, and again to go back. The other keyboard\n// rules in karabiner.json check the game_mode variable too.\n//\n// Like QMK's LT() with PERMISSIVE_HOLD: space + key is a shortcut when the key is released before\n// space, or when space is held for TERM ms. Otherwise it was typing, and both are typed.\n// Idea: https://github.com/gregorias/karabiner.ts-greg-mods\n//\n// After an edit, run scripts/karabiner_space_layer.sh to copy it into karabiner.json.\nfunction main() {\n  var TERM = 150 // ms\n  var GAME_TERM = 250 // ms, so that typing ./ does not switch the mode\n  var NAV = {\n    h: ['left_arrow'], j: ['down_arrow'], k: ['up_arrow'], l: ['right_arrow'],\n    w: ['right_arrow', 'left_option'], b: ['left_arrow', 'left_option'],\n    e: ['right_arrow', 'left_command'], a: ['left_arrow', 'left_command'],\n    u: ['page_up'], d: ['page_down'],\n  }\n  var FKEYS = '1 2 3 4 5 6 7 8 9 0 hyphen equal_sign'.split(' ') // F1-F12, built-in keyboard only\n  var builtin = { type: 'device_if', identifiers: [{ is_built_in_keyboard: true }] }\n  var both = {\n    type: 'device_if',\n    identifiers: [{ is_built_in_keyboard: true }, { product_id: 591, vendor_id: 1452 }], // Lofree\n  }\n\n  // space_layer: 0 off, 1 undecided, 2 on. space_pending: key pressed while undecided.\n  function set(name, value) { return { set_variable: { name: name, value: value } } }\n  function when(name, value) { return { type: 'variable_if', name: name, value: value } }\n  function key(output, conditions) {\n    var e = { key_code: output[0] }\n    if (output[1]) e.modifiers = output.slice(1)\n    if (conditions) e.conditions = conditions\n    return e\n  }\n  function rule(from, conditions, to) {\n    from.modifiers = { optional: ['any'] }\n    return {\n      type: 'basic', from: from, conditions: conditions, to: to,\n      parameters: { 'basic.to_if_held_down_threshold_milliseconds': TERM },\n    }\n  }\n\n  var undecided = when('space_layer', 1), on = when('space_layer', 2)\n  var off = [set('space_pending', 0), set('space_layer', 0)]\n  var keys = Object.keys(NAV).map(function (k) { return { k: k, out: NAV[k], device: both } })\n    .concat(FKEYS.map(function (k, i) { return { k: k, out: ['f' + (i + 1)], device: builtin } }))\n\n  var gameOff = { type: 'variable_unless', name: 'game_mode', value: 1 }, gameOn = when('game_mode', 1)\n  var space = rule({ key_code: 'spacebar' }, [both, gameOff], [set('space_pending', 0), set('space_layer', 1)])\n  space.to_if_held_down = [set('space_layer', 2)]\n  space.to_if_alone = [key(['spacebar'])]\n  // Space released first: it was typing, unless the hold time had passed.\n  space.to_after_key_up = [key(['spacebar'], [undecided, { type: 'variable_unless', name: 'space_pending', value: 0 }])]\n    .concat(keys.map(function (x) { return key([x.k], [undecided, when('space_pending', x.k)]) }))\n    .concat(keys.map(function (x) { return key(x.out, [on, when('space_pending', x.k)]) }))\n    .concat(off)\n\n  var rules = [space]\n  keys.forEach(function (x) {\n    var pending = when('space_pending', x.k)\n    var clear = { set_variable: { name: 'space_pending', value: 0 }, conditions: [pending] }\n    var turnOn = { set_variable: { name: 'space_layer', value: 2 }, conditions: [pending] }\n    rules.push(rule({ key_code: x.k }, [x.device, on], [key(x.out)]))\n    var wait = rule({ key_code: x.k }, [x.device, undecided, when('space_pending', 0)], [set('space_pending', x.k)])\n    wait.to_if_held_down = [clear, turnOn, key(x.out, [pending])]\n    wait.to_after_key_up = [key(x.out, [pending]), clear, turnOn]\n    rules.push(wait)\n  })\n\n  // Any other key while undecided: it was typing, so send what was held back first.\n  // Caps lock and right command repeat their own rules here.\n  var flush = [key(['spacebar'])]\n    .concat(keys.map(function (x) { return key([x.k], [when('space_pending', x.k)]) }))\n    .concat(off)\n  var caps = rule({ key_code: 'caps_lock' }, [both, undecided], flush.concat(key(['right_control'])))\n  caps.to_if_alone = [key(['escape'])]\n  rules.push(\n    caps,\n    rule({ key_code: 'right_command' }, [both, undecided], flush.concat(key(['left_option', 'left_command', 'left_control']))),\n    rule({ any: 'key_code' }, [both, undecided], flush.concat({ from_event: true }))\n  )\n\n  // Game mode switch. A shorter press is typing: send both keys in the order they went down.\n  function message(text, condition) {\n    return { set_notification_message: { id: 'game_mode', text: text }, conditions: [condition] }\n  }\n  ;[['period', 'slash'], ['slash', 'period']].forEach(function (pair) {\n    var typed = pair.map(function (k) { return { key_code: k } })\n    rules.push({\n      type: 'basic', conditions: [both],\n      from: { simultaneous: typed, simultaneous_options: { key_down_order: 'strict' } },\n      parameters: {\n        'basic.to_if_alone_timeout_milliseconds': GAME_TERM,\n        'basic.to_if_held_down_threshold_milliseconds': GAME_TERM,\n        'basic.to_delayed_action_delay_milliseconds': GAME_TERM,\n      },\n      to_if_alone: [typed[0], { key_code: pair[1], halt: true }],\n      to_if_held_down: [\n        { set_variable: { name: 'game_mode', value: 1 }, conditions: [gameOff] }, message('Game mode: plain keyboard', gameOff),\n        { set_variable: { name: 'game_mode', value: 0 }, conditions: [gameOn] }, message('', gameOn),\n      ],\n      to_delayed_action: { to_if_invoked: [{ key_code: 'vk_none' }], to_if_canceled: typed },\n    })\n  })\n\n  return { description: 'Built-in + Lofree: hold space = nav layer (space-layer.js)', manipulators: rules }\n}\n\nmain()\n"
+                    },
+                    {
+                        "description": "Lofree: tap right_shift = left click (hold = Hyper)",
+                        "manipulators": [
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "right_shift",
+                                    "modifiers": {
+                                        "optional": [
+                                            "any"
+                                        ]
+                                    }
+                                },
+                                "to": [
+                                    {
+                                        "key_code": "left_option",
+                                        "modifiers": [
+                                            "left_command",
+                                            "left_control"
+                                        ]
+                                    }
+                                ],
+                                "to_if_alone": [
+                                    {
+                                        "pointing_button": "button1"
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 250
+                                }
                             }
                         ]
                     },
@@ -455,6 +738,11 @@
                                                 "vendor_id": 1452
                                             }
                                         ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
                                     }
                                 ]
                             }
@@ -544,6 +832,11 @@
                                                 "vendor_id": 1452
                                             }
                                         ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
                                     }
                                 ]
                             }
@@ -651,6 +944,11 @@
                                                 "vendor_id": 1452
                                             }
                                         ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
                                     }
                                 ]
                             },
@@ -679,6 +977,11 @@
                                                 "vendor_id": 1452
                                             }
                                         ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
                                     }
                                 ]
                             },
@@ -708,6 +1011,11 @@
                                                 "vendor_id": 1452
                                             }
                                         ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
                                     }
                                 ]
                             },
@@ -737,8 +1045,190 @@
                                                 "vendor_id": 1452
                                             }
                                         ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
                                     }
                                 ]
+                            }
+                        ]
+                    },
+                    {
+                        "description": "Lofree: hold arrow keys = move the pointer, tap = arrow key",
+                        "manipulators": [
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "up_arrow",
+                                    "modifiers": {
+                                        "optional": [
+                                            "caps_lock"
+                                        ]
+                                    }
+                                },
+                                "to_if_alone": [
+                                    {
+                                        "key_code": "up_arrow"
+                                    }
+                                ],
+                                "to_if_held_down": [
+                                    {
+                                        "mouse_key": {
+                                            "y": -1536
+                                        }
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 150,
+                                    "basic.to_if_held_down_threshold_milliseconds": 150
+                                }
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "down_arrow",
+                                    "modifiers": {
+                                        "optional": [
+                                            "caps_lock"
+                                        ]
+                                    }
+                                },
+                                "to_if_alone": [
+                                    {
+                                        "key_code": "down_arrow"
+                                    }
+                                ],
+                                "to_if_held_down": [
+                                    {
+                                        "mouse_key": {
+                                            "y": 1536
+                                        }
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 150,
+                                    "basic.to_if_held_down_threshold_milliseconds": 150
+                                }
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "left_arrow",
+                                    "modifiers": {
+                                        "optional": [
+                                            "caps_lock"
+                                        ]
+                                    }
+                                },
+                                "to_if_alone": [
+                                    {
+                                        "key_code": "left_arrow"
+                                    }
+                                ],
+                                "to_if_held_down": [
+                                    {
+                                        "mouse_key": {
+                                            "x": -1536
+                                        }
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 150,
+                                    "basic.to_if_held_down_threshold_milliseconds": 150
+                                }
+                            },
+                            {
+                                "type": "basic",
+                                "conditions": [
+                                    {
+                                        "type": "device_if",
+                                        "identifiers": [
+                                            {
+                                                "product_id": 591,
+                                                "vendor_id": 1452
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "type": "variable_unless",
+                                        "name": "game_mode",
+                                        "value": 1
+                                    }
+                                ],
+                                "from": {
+                                    "key_code": "right_arrow",
+                                    "modifiers": {
+                                        "optional": [
+                                            "caps_lock"
+                                        ]
+                                    }
+                                },
+                                "to_if_alone": [
+                                    {
+                                        "key_code": "right_arrow"
+                                    }
+                                ],
+                                "to_if_held_down": [
+                                    {
+                                        "mouse_key": {
+                                            "x": 1536
+                                        }
+                                    }
+                                ],
+                                "parameters": {
+                                    "basic.to_if_alone_timeout_milliseconds": 150,
+                                    "basic.to_if_held_down_threshold_milliseconds": 150
+                                }
                             }
                         ]
                     }

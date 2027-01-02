@@ -1,5 +1,6 @@
 // space-layer.js: hold space for arrows, words, pages and F-keys. Karabiner runs this (ES5 only).
-// Game mode: hold . and / together to make space a plain space, and again to go back.
+// Game mode: hold . and / together for a plain keyboard, and again to go back. The other keyboard
+// rules in karabiner.json check the game_mode variable too.
 //
 // Like QMK's LT() with PERMISSIVE_HOLD: space + key is a shortcut when the key is released before
 // space, or when space is held for TERM ms. Otherwise it was typing, and both are typed.
@@ -95,7 +96,7 @@ function main() {
       },
       to_if_alone: [typed[0], { key_code: pair[1], halt: true }],
       to_if_held_down: [
-        { set_variable: { name: 'game_mode', value: 1 }, conditions: [gameOff] }, message('Game mode: plain space', gameOff),
+        { set_variable: { name: 'game_mode', value: 1 }, conditions: [gameOff] }, message('Game mode: plain keyboard', gameOff),
         { set_variable: { name: 'game_mode', value: 0 }, conditions: [gameOn] }, message('', gameOn),
       ],
       to_delayed_action: { to_if_invoked: [{ key_code: 'vk_none' }], to_if_canceled: typed },
