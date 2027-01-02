@@ -85,6 +85,8 @@ Karabiner-Elements, profile **Internal Keyboard** (`.config/karabiner/karabiner.
 | `Space` + `U` / `D` | | Page Up / Page Down |
 | `Space` + `1`…`0` `-` `=` | | `F1`…`F12` |
 | `.` + `/` | | game mode on / off (hold both 250 ms): `Space` is a plain space |
+| Wheel press (Lofree only) | play / pause instead of mute | |
+| `Page Up` / `Page Down` (Lofree only) | small scroll | scroll up / down; the direction relies on LinearMouse reversing the scroll |
 
 Disabled rules still in the file: Left Ctrl → Hyper, Tab-hold → `⌃⌘`, both Shifts → Caps Lock.
 
